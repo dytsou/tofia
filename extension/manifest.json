@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Tofia: Speaking & Writing Practice",
+  "short_name": "Tofia",
+  "version": "1.0.0",
+  "description": "Practice TOEFL Speaking and Writing in a test-like interface, graded by Gemini and saved to your own Google Doc.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "minimum_chrome_version": "123",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAm0Wj7Dn1+u8kqlIIZzfpCQLIKVerWLQ7BnV583KDCVJxw5EbyheAo/vDLYCTWHusS7GN0qm2/6pVKxCfPPhWKpF1ysGxBwvV6gpODAH07gMjEHXAYw/A3AQT1RviJRdXAWv67Otdbc/iAAuMtrIfAXOeNlpgvqaxRYUOMvIZPOBmQozSRl6vgp8Mm/k5S6E+gn4vs3iKdeUYLo9eOy3ChW/YzfVLqxyFtGw89U0h14CQ5npZybZFH14jkjW/cUXSN9wjWE8aYGIBatXdIlv7Yb73+C+Vh5057XYaQoaW3hasMbeeJGkAO3U/5DDixnX4QXzW+/knyABTn2yV41oWmwIDAQAB",
+  "permissions": [
+    "identity",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://docs.googleapis.com/*",
+    "https://www.googleapis.com/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "oauth2": {
+    "client_id": "15996603847-j5tt5sfk96clmvesl2iscqkkb69qucl3.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive.file"
+    ]
+  },
+  "action": {
+    "default_title": "Open Tofia"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

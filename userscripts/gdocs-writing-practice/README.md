@@ -1,43 +1,24 @@
-# TOEFL Writing Practice — Tampermonkey (Google Docs)
+# Tofia（userscript 版）
 
-One-click Gemini prompt generation, sidebar practice (timer + word count), rubric-style scoring, and append-only logging into the focused Google Doc. **Does not require** this repo’s frontend or backend.
+在 Google 文件上開啟仿照 TOEFL 考試的全螢幕介面，練習 Writing 與 Speaking，由 Gemini 評分，結果直接存進你開啟的那份文件。
 
-## Install
+想把錄音存到 Google Drive，或希望存檔更穩定，請改用 [Chrome 擴充功能](../../extension/README.md)。兩者擇一使用即可，設定與草稿不共用。
 
-1. Install [Tampermonkey](https://www.tampermonkey.net/) (or Violentmonkey).
-2. From this directory run `node build.mjs` (or `pnpm build`) to refresh `toefl-writing-practice.user.js`.
-3. Open Tampermonkey → **Create a new script** → paste the contents of `toefl-writing-practice.user.js` → save.
-4. Open any Google Doc (`https://docs.google.com/document/...`).
-5. In the sidebar **API key** section, paste your [Gemini API key](https://aistudio.google.com/apikey) and click **Save key** (stored via `GM_setValue` as `geminiApiKey`).
+這是非官方練習工具，與 ETS 無關。[隱私權政策](https://tofia.pages.dev/privacy)、[服務條款](https://tofia.pages.dev/terms)。
 
-Optional: set Tampermonkey value `geminiModel` to override the default `gemini-1.5-flash`.
+## 安裝
 
-## Use
+1. 安裝 [Tampermonkey](https://www.tampermonkey.net/) 或 Violentmonkey。
+2. 開啟 [`toefl-writing-practice.user.js`](https://raw.githubusercontent.com/dytsou/tofia/dev/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js) 並按安裝。它在管理器中的名稱是「TOEFL Writing Practice (Google Docs)」。
+3. 開啟 Google Doc，按右上角的 **Tofia** 開啟全螢幕練習，在右下角的 **Settings** 貼上 [Gemini API key](https://aistudio.google.com/apikey)。
 
-1. Choose **Email** or **Academic Discussion**.
-2. Click **Generate** — prompt appears in the sidebar; a session block is appended to the Doc (or copied for paste if auto-insert fails).
-3. Write in the sidebar textarea (soft timer; writing stays allowed at 0:00).
-4. Click **Score** — essay + score/feedback append to the Doc. If grading fails, the essay is still written with a **GRADING FAILED** marker.
+操作方式見[擴充功能的說明](../../extension/README.md#使用方式)。按右下角的按鈕可回到文件，Writing 的計時會暫停，回來後繼續；面試進行中要先按 **Stop interview** 才能離開。每份文件各有自己的練習進度。
 
-## Develop / test
+## 限制
 
-```bash
-cd userscripts/gdocs-writing-practice
-pnpm test    # or: npm test / node --test lib/*.test.js
-node build.mjs
-```
+- Speaking 錄音不會存檔，重新整理頁面後就會消失。文件只保存逐字稿、分數與回饋。
+- 存檔依賴 Google 文件的編輯器，Google 改版時可能暫時失效。
 
-No `pnpm dev` / backend required for the userscript path.
+## 存檔失敗時
 
-## Manual smoke checklist
-
-- [ ] Install script; set key; no FE/BE running
-- [ ] Email: generate → write → score → Doc has prompt + essay + score
-- [ ] Academic: same
-- [ ] Let timer hit 0:00; still can type and score
-- [ ] Force grade failure (bad key temporarily): essay still lands with GRADING FAILED
-- [ ] Second generate in same Doc appends a new session block
-
-## Security
-
-The Gemini API key lives in your browser userscript storage. Personal use only; never commit keys.
+腳本貼上後會讀回文件，確認內容存在才算成功。如果顯示尚未存檔，先按 **Back to Doc** 在文件內點一下，再按 **Try saving again**；或按 **Copy the text and dismiss** 自行貼上。文件若停用下載，腳本無法讀回確認，請改用擴充功能。

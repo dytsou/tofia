@@ -1,5 +1,5 @@
 {
-  "name": "toefl-writing-assistant",
+  "name": "tofia",
   "private": true,
   "packageManager": "pnpm@11.9.0",
   "scripts": {
@@ -8,6 +8,7 @@
     "dev:frontend": "pnpm --filter frontend dev",
     "test": "pnpm -r test",
     "build": "pnpm --filter frontend build",
+    "build:userscript": "pnpm --filter gdocs-writing-practice build",
     "lint": "pnpm --filter frontend lint",
     "generate-api-key": "pnpm --filter backend generate-api-key",
     "prisma:generate": "pnpm --filter backend exec prisma generate",

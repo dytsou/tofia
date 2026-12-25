@@ -1,0 +1,50 @@
+# Tofia（Chrome 擴充功能）
+
+在仿照 TOEFL 考試的介面練習 Writing（Email、Academic Discussion）與 Speaking（Interview），由 Gemini 出題和評分，結果自動存進你的 Google Doc。
+
+這是非官方練習工具，與 ETS 無關。[隱私權政策](https://tofia.pages.dev/privacy)、[服務條款](https://tofia.pages.dev/terms)。
+
+想存進自己原有的文件，可改用 [userscript 版](../userscripts/gdocs-writing-practice/README.md)，但它不支援把錄音存到 Google Drive。
+
+## 安裝
+
+需要 Google Chrome，並在 Chrome 登入 Google 帳號。
+
+1. 開啟[專案頁面](https://github.com/dytsou/tofia)，按 **Code** → **Download ZIP**，下載後解壓縮。
+2. 在 Chrome 網址列輸入 `chrome://extensions`，打開右上角的**開發人員模式**。
+3. 按**載入未封裝項目**，選擇解壓縮後的 `extension` 資料夾。請不要移動或刪除這個資料夾，否則擴充功能會失效。
+4. 點 Tofia 圖示，按右下角的 **Settings**，貼上 [Gemini API key](https://aistudio.google.com/apikey) 後按 **Save settings**。存檔前會先確認 key 可用。
+
+## 使用方式
+
+1. 點擴充功能圖示，選題型後按 **Generate question**；或展開 **Use my own question** 貼上自己的題目（Email 題可在開頭加上 `To:` 與 `Subject:` 兩行）。第一次會跳出 Google 授權，按允許即可。
+2. 看完作答說明後按 **Begin**，這時才會顯示題目並開始計時。
+3. **Writing**：左邊是題目，右邊作答，Email 題會顯示收件人與主旨，不用自己寫。可用 Cut、Paste、Undo、Redo，也可隱藏時間與字數。寫完按 **Submit** 評分並存檔。與正式考試不同，倒數歸零後仍可繼續寫，評分後也可按 **Revise my answer** 修改再評。
+4. **Speaking**：動畫面試官會唸出題目，不顯示文字。每題錄音 45 秒，四題結束後自動評分並存檔。第一次請允許麥克風。
+
+### 練習文件
+
+第一次出題時會在你的雲端硬碟建立一份 **Tofia Practice**，並在新分頁開啟，之後所有結果都存進這份。點畫面下方的 **Saves to** 可以隨時打開。
+
+- 可以改名或移動。換一台電腦、登入同一個帳號時，會繼續使用同一份。
+- 刪除後，下次出題會建立新的一份。
+- 擴充功能只能存取自己建立的檔案，看不到你雲端硬碟的其他內容，所以無法存進原有的文件。
+
+### 把錄音存到 Google Drive（選用）
+
+在 Speaking 的作答說明頁勾選 **Save recordings to my Google Drive**。之後評分時會先上傳錄音，文件中每題會附上錄音的超連結。
+
+- 預設關閉，可隨時勾選或取消。只影響之後評分的錄音。
+- 錄音放在「我的雲端硬碟」，只有你能開啟。分享 Google Doc 時，錄音要另外分享。
+- 上傳失敗時錄音會留在成績頁，可再按一次評分；取消勾選則可直接評分，不上傳。
+
+## 存檔失敗時
+
+- 只有在 Google 確認寫入後才算存檔成功。失敗時內容會保留，關掉重開也還在，可按 **Try saving again** 重試。
+- Writing 評分失敗時，作文仍會存入文件，並標記 `GRADING FAILED`。
+- Speaking 評分失敗時，錄音留在成績頁，可再按一次評分。
+
+## 限制
+
+- 沒有開啟 Google Drive 選項時，Speaking 錄音在關閉或重新整理練習分頁後就會消失，文件只保存逐字稿、分數與回饋。
+- 題目、作答與錄音會傳送給 Google Gemini。API key 只存在這個 Chrome 設定檔裡。

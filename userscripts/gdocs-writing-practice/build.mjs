@@ -1,88 +1,37 @@
-/**
- * Concatenate ESM libs into a single Tampermonkey userscript (no bundler).
- * Strips import/export and wraps in IIFE with GM globals.
- */
-import fs from "node:fs";
-import path from "node:path";
+/** Bundle the shared app and the userscript adapter into one installable file. */
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const libDir = path.join(__dirname, "lib");
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+const url =
+  "https://raw.githubusercontent.com/dytsou/tofia/dev/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js";
 
-const ORDER = [
-  "timers.js",
-  "wordCount.js",
-  "score.js",
-  "jsonExtract.js",
-  "sessionBlock.js",
-  "prompts.js",
-  "geminiClient.js",
-  "docsAppend.js",
-  "practiceState.js",
-  "sidebar.js",
-];
-
-function stripModuleSyntax(source, filename) {
-  let s = source;
-  s = s.replace(/^import\s+[\s\S]*?from\s+["'][^"']+["'];?\s*$/gm, "");
-  s = s.replace(/^export\s+async\s+function\s+/gm, "async function ");
-  s = s.replace(/^export\s+function\s+/gm, "function ");
-  s = s.replace(/^export\s+const\s+/gm, "const ");
-  s = s.replace(/^export\s+\{[^}]+\};?\s*$/gm, "");
-  if (/^export\s+/m.test(s)) {
-    throw new Error(`Unhandled export in ${filename}`);
-  }
-  return s;
-}
-
-const parts = ORDER.map((name) => {
-  const raw = fs.readFileSync(path.join(libDir, name), "utf8");
-  return `/* ---- ${name} ---- */\n${stripModuleSyntax(raw, name)}`;
-});
-
+// @name and @namespace identify the installed script: changing them breaks updates.
 const header = `// ==UserScript==
 // @name         TOEFL Writing Practice (Google Docs)
-// @namespace    https://github.com/dytsou/toefl_writing_assistant
-// @version      1.0.1
-// @description  Generate TOEFL Writing prompts, practice in a sidebar, score with Gemini, append to the Doc
+// @namespace    https://github.com/dytsou/toefl_assistant
+// @version      1.1.0
+// @description  Tofia: practice TOEFL Speaking and Writing in a test-like interface, score with Gemini, save to the Doc
 // @author       dytsou
 // @match        https://docs.google.com/document/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @connect      generativelanguage.googleapis.com
+// @connect      docs.google.com
+// @connect      googleusercontent.com
 // @run-at       document-idle
-// @updateURL    https://raw.githubusercontent.com/dytsou/toefl_assistant/dev/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js
-// @downloadURL  https://raw.githubusercontent.com/dytsou/toefl_assistant/dev/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js
-// ==/UserScript==
-`;
+// @noframes
+// @updateURL    ${url}
+// @downloadURL  ${url}
+// ==/UserScript==`;
 
-const body = `(function () {
-  "use strict";
-${parts.join("\n")}
-
-  const gm = {
-    GM_xmlhttpRequest,
-    GM_getValue,
-    GM_setValue,
-  };
-
-  function boot() {
-    try {
-      mountSidebar(gm);
-    } catch (e) {
-      console.error("[TOEFL TM]", e);
-    }
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot);
-  } else {
-    boot();
-  }
-})();
-`;
-
-const outPath = path.join(__dirname, "toefl-writing-practice.user.js");
-fs.writeFileSync(outPath, header + body);
-console.log("Wrote", outPath);
+await build({
+  entryPoints: [here("main.js")],
+  outfile: here("toefl-writing-practice.user.js"),
+  bundle: true,
+  format: "iife",
+  target: "es2022",
+  charset: "utf8",
+  banner: { js: header },
+});

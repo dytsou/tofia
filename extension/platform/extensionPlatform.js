@@ -1,0 +1,14 @@
+import { appendToDoc } from "./docsApi.js";
+import { googleAuth } from "./googleAuth.js";
+import { getPracticeDoc } from "./practiceDoc.js";
+
+/** @type {import("../src/app/store.js").Platform} */
+export const extensionPlatform = {
+  stateKey: "practice",
+  getValue: async (key) => (await chrome.storage.local.get(key))[key],
+  setValue: (key, value) => chrome.storage.local.set({ [key]: value }),
+  fetch: (...args) => fetch(...args),
+  getDoc: getPracticeDoc,
+  appendToDoc,
+  drive: googleAuth,
+};
