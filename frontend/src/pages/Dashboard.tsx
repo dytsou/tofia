@@ -30,7 +30,7 @@ const Dashboard = () => {
     e.stopPropagation();
     if (window.confirm('Are you sure you want to delete this question?')) {
       try {
-        await api.delete(`/questions/${encodeURIComponent(id)}`);
+        await api.delete(`/questions/${Number(id)}`);
         fetchQuestions();
       } catch (err) {
         console.error(err);
@@ -142,9 +142,9 @@ const Dashboard = () => {
           onClose={() => setShowAddModal(false)}
         >
             <div className="modal-body">
-              <div className="form-group">
-                <span id="task-type" className="form-label">Task Type</span>
-                <div className="segmented-control" role="group" aria-labelledby="task-type">
+              <fieldset className="form-group">
+                <legend className="form-label">Task Type</legend>
+                <div className="segmented-control">
                   {['Email', 'Academic'].map(type => (
                     <button
                       key={type}
@@ -157,7 +157,7 @@ const Dashboard = () => {
                     </button>
                   ))}
                 </div>
-              </div>
+              </fieldset>
 
               <div className="form-group">
                 <button
