@@ -9,7 +9,7 @@ describe("docFromTab", () => {
     assert.deepEqual(
       docFromTab({
         url: `https://docs.google.com/document/u/1/d/${ID}/edit?tab=t.abc#heading=h.1`,
-        title: "My - Log - Google 文件",
+        title: "My - Log - Google Dokumente",
       }),
       { id: ID, tabId: "t.abc", name: "My - Log" },
     );

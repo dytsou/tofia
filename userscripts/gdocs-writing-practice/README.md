@@ -1,24 +1,24 @@
-# Tofia（userscript 版）
+# Tofia (userscript version)
 
-在 Google 文件上開啟仿照 TOEFL 考試的全螢幕介面，練習 Writing 與 Speaking，由 Gemini 評分，結果直接存進你開啟的那份文件。
+Open a full-screen interface modeled on the TOEFL test on a Google Doc, practice Writing and Speaking, get grades from Gemini, and save the results straight into the Doc you have open.
 
-想把錄音存到 Google Drive，或希望存檔更穩定，請改用 [Chrome 擴充功能](../../extension/README.md)。兩者擇一使用即可，設定與草稿不共用。
+If you want recordings saved to Google Drive, or more reliable saving, use the [Chrome extension](../../extension/README.md) instead. Use one or the other; settings and drafts are not shared.
 
-這是非官方練習工具，與 ETS 無關。[隱私權政策](https://tofia.pages.dev/privacy)、[服務條款](https://tofia.pages.dev/terms)。
+This is an unofficial practice tool and is not affiliated with ETS. [Privacy policy](https://tofia.pages.dev/privacy), [Terms of service](https://tofia.pages.dev/terms).
 
-## 安裝
+## Installation
 
-1. 安裝 [Tampermonkey](https://www.tampermonkey.net/) 或 Violentmonkey。
-2. 開啟 [`toefl-writing-practice.user.js`](https://raw.githubusercontent.com/dytsou/tofia/main/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js) 並按安裝。它在管理器中的名稱是「TOEFL Writing Practice (Google Docs)」。
-3. 開啟 Google Doc，按右上角的 **Tofia** 開啟全螢幕練習，在右下角的 **Settings** 貼上 [Gemini API key](https://aistudio.google.com/apikey)。
+1. Install [Tampermonkey](https://www.tampermonkey.net/) or Violentmonkey.
+2. Open [`toefl-writing-practice.user.js`](https://raw.githubusercontent.com/dytsou/tofia/main/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js) and click install. Its name in the script manager is "TOEFL Writing Practice (Google Docs)".
+3. Open a Google Doc, click **Tofia** at the top right to start the full-screen practice, and paste your [Gemini API key](https://aistudio.google.com/apikey) in **Settings** at the bottom right.
 
-操作方式見[擴充功能的說明](../../extension/README.md#使用方式)。按右下角的按鈕可回到文件，Writing 的計時會暫停，回來後繼續；面試進行中要先按 **Stop interview** 才能離開。每份文件各有自己的練習進度，題庫（**Your questions**）則是所有文件共用，存在腳本管理器裡，不會和文件內容同步；重新練習時，結果會存進目前開啟的文件。刪除題目只會從題庫移除，文件裡的內容要自己刪。
+For how to use it, see the [extension guide](../../extension/README.md#usage). The button at the bottom right returns you to the Doc; the Writing timer pauses and resumes when you come back. During an interview, click **Stop interview** before you leave. Each Doc has its own practice progress. The question list (**Your questions**) is shared across all Docs and is stored in the script manager, not synced with the Doc contents. When you practice again, the results are saved into the Doc that is open. Deleting a question only removes it from the list; delete its text in the Doc yourself.
 
-## 限制
+## Limits
 
-- Speaking 錄音不會存檔，重新整理頁面後就會消失。文件只保存逐字稿、分數與回饋。
-- 存檔依賴 Google 文件的編輯器，Google 改版時可能暫時失效。
+- Speaking recordings are not saved. They disappear when you reload the page. The Doc keeps only the transcripts, scores and feedback.
+- Saving depends on the Google Docs editor, so it may stop working briefly after a Google redesign.
 
-## 存檔失敗時
+## When saving fails
 
-腳本貼上後會讀回文件，確認內容存在才算成功。如果顯示尚未存檔，先按 **Back to Doc** 在文件內點一下，再按 **Try saving again**；或按 **Copy the text and dismiss** 自行貼上。文件若停用下載，腳本無法讀回確認，請改用擴充功能。
+After pasting, the script reads the Doc back and confirms that the content is there before it counts the save as successful. If it shows "not saved yet", click **Back to Doc**, click once inside the Doc, then click **Try saving again**; or click **Copy the text and dismiss** and paste it yourself. If the Doc has downloading disabled, the script cannot read it back to confirm; use the extension instead.

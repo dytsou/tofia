@@ -12,7 +12,7 @@ export function docFromTab(tab) {
   return {
     id: match[1],
     tabId: new URL(tab.url).searchParams.get("tab"),
-    // The suffix is localized, for example "Google Docs" or "Google 文件".
+    // The suffix is localized, for example "Google Docs" or "Google Dokumente".
     name: (tab.title ?? "").replace(/ - Google [^-]+$/, ""),
   };
 }
