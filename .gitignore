@@ -32,3 +32,5 @@ node_modules
 # Python virtual environments
 venv/
 **/venv/
+# Cloudflare
+.wrangler
