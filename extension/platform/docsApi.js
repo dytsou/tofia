@@ -9,17 +9,35 @@ import { googleRequest } from "./googleRequest.js";
 
 const TAB_FIELDS = "tabProperties/tabId,documentTab/body/content/endIndex";
 // The user can nest tabs, up to three levels deep.
-const DOC_FIELDS = `revisionId,tabs(${TAB_FIELDS},childTabs(${TAB_FIELDS},childTabs(${TAB_FIELDS})))`;
+const docFields = (tab) => `revisionId,tabs(${tab},childTabs(${tab},childTabs(${tab})))`;
 
 const callDocs = (path, body) =>
   googleRequest("Google Docs", `https://docs.googleapis.com/v1/documents/${path}`, body);
 
 const flattenTabs = (tabs = []) => tabs.flatMap((tab) => [tab, ...flattenTabs(tab.childTabs)]);
 
-async function readTabs(docId) {
-  const query = new URLSearchParams({ includeTabsContent: "true", fields: DOC_FIELDS });
+async function readTabs(docId, tabFields = TAB_FIELDS) {
+  const query = new URLSearchParams({
+    includeTabsContent: "true",
+    fields: docFields(tabFields),
+  });
   const { revisionId, tabs } = await callDocs(`${docId}?${query}`);
   return { revisionId, all: flattenTabs(tabs) };
+}
+
+const TEXT_FIELDS =
+  "tabProperties/tabId,documentTab/body/content/paragraph/elements/textRun/content";
+
+/** @returns {Promise<{ tabId: string, text: string }[]>} the plain text of every tab */
+export async function readTexts(docId) {
+  const { all } = await readTabs(docId, TEXT_FIELDS);
+  return all.map(({ tabProperties, documentTab }) => ({
+    tabId: tabProperties.tabId,
+    text: (documentTab?.body?.content ?? [])
+      .flatMap((block) => block.paragraph?.elements ?? [])
+      .map((element) => element.textRun?.content ?? "")
+      .join(""),
+  }));
 }
 
 /** Where the text of the tab ends right now, as links need exact positions. */

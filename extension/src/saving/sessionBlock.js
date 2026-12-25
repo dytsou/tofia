@@ -3,6 +3,7 @@ import { recordingLine } from "./recordingLink.js";
 
 /**
  * Plain-text session blocks for Google Docs append log (KTD6).
+ * ../history/parseTab.js reads them back: change both together.
  * Every block carries its own Time line, which the userscript uses to confirm the save.
  */
 
@@ -96,9 +97,8 @@ function evaluationLines({ score, feedback, polished, errors }) {
     lines.push("(none)");
   } else {
     for (const err of errors) {
-      lines.push(
-        `- [${err.type}] "${err.incorrect}" → ${err.suggestion} (${err.explanation})`,
-      );
+      const line = `- [${err.type}] "${err.incorrect}" → ${err.suggestion} (${err.explanation})`;
+      lines.push(line.replaceAll(/\s+/g, " ")); // one line each, for ../history/parseTab.js
     }
   }
   lines.push("");

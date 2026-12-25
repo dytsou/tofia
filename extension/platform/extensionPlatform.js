@@ -1,7 +1,7 @@
 import { appendToDoc, deleteTab } from "./docsApi.js";
 import { getFolderId } from "./driveFiles.js";
 import { googleAuth } from "./googleAuth.js";
-import { getPracticeDoc, openPracticeTab } from "./practiceDoc.js";
+import { getPracticeDoc, openPracticeTab, readPracticeTabs } from "./practiceDoc.js";
 
 /** @type {import("../src/app/store.js").Platform} */
 export const extensionPlatform = {
@@ -11,6 +11,8 @@ export const extensionPlatform = {
   fetch: (...args) => fetch(...args),
   getDoc: getPracticeDoc,
   openPracticeTab,
+  readPracticeTabs,
+  canReachGoogle: googleAuth.hasAccess,
   deletePracticeTab: deleteTab,
   appendToDoc,
   drive: { ...googleAuth, getFolderId },

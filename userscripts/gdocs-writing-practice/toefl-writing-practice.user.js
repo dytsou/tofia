@@ -40,6 +40,7 @@
     return {
       phase: "idle",
       recordId: "",
+      canContinue: true,
       type: "Email",
       title: "",
       prompt: "",
@@ -71,12 +72,13 @@
       saveError: next.pending.length ? "Results from last time are not saved yet." : ""
     };
   }
-  function openQuestion(state, { id, type, title, content, questions, doc, results }) {
+  function openQuestion(state, { id, type, title, content, questions, doc, results, shared }) {
     return {
       ...initialState(),
       phase: "ready",
       recordId: id,
       attempt: results.length,
+      canContinue: !shared,
       type,
       title,
       prompt: content,
@@ -255,109 +257,17 @@
   // ../../extension/src/history/history.js
   var KEY2 = "history";
   var readHistory = async (platform) => await platform.getValue(KEY2) ?? [];
-  var update = async (platform, change) => platform.setValue(KEY2, change(await readHistory(platform)));
+  var changeHistory = async (platform, change) => platform.setValue(KEY2, change(await readHistory(platform)));
   async function addQuestion(platform, question) {
     const record = { ...question, id: crypto.randomUUID(), createdAt: localTime(), results: [] };
-    await update(platform, (records) => [record, ...records]);
+    await changeHistory(platform, (records) => [record, ...records]);
     return record;
   }
-  var addResults = (platform, id, results) => update(
+  var addResults = (platform, id, results) => changeHistory(
     platform,
     (records) => records.map((r) => r.id === id ? { ...r, results: [...r.results, ...results] } : r)
   );
-  var removeQuestion = (platform, id) => update(platform, (records) => records.filter((r) => r.id !== id));
-
-  // ../../extension/src/history/openRecord.js
-  var withDoc = async (platform, record) => platform.openPracticeTab ? record : { ...record, doc: await platform.getDoc() };
-  var practiceAgain = async ({ platform, store }, record) => store.dispatch("OPEN_QUESTION", await withDoc(platform, record));
-  var viewRecords = async ({ platform, store }, record) => store.dispatch("OPEN_RECORDS", await withDoc(platform, record));
-  async function deleteRecord({ platform, store }, { id, title, doc }) {
-    store.dispatch("SET_STATUS", `Deleting “${title}”…`);
-    try {
-      await platform.deletePracticeTab?.(doc);
-      await removeQuestion(platform, id);
-      store.dispatch("SET_STATUS", `Deleted “${title}”.`);
-    } catch (e) {
-      store.dispatch("FAIL", `“${title}” was not deleted. ${errorMessage(e)}`);
-    }
-  }
-
-  // ../../extension/src/question/tasks.js
-  var TASKS = {
-    Email: {
-      section: "Writing",
-      name: "Write an Email",
-      detail: "7 minutes",
-      directions: [
-        "You will read some information and use it to write an email.",
-        "You will have 7 minutes to write the email."
-      ]
-    },
-    Academic: {
-      section: "Writing",
-      name: "Write for an Academic Discussion",
-      detail: "10 minutes",
-      directions: [
-        "A professor has posted a question and students have responded. Write a post that contributes to the discussion.",
-        "You will have 10 minutes to write. An effective response contains at least 100 words."
-      ]
-    },
-    Speaking: {
-      section: "Speaking",
-      name: "Take an Interview",
-      detail: "4 questions, 45 seconds each",
-      directions: [
-        "An interviewer will introduce a topic and ask you 4 questions. You will hear each question once and will not see it.",
-        "You will have 45 seconds to answer each question, with no time to prepare. Recording starts right after the question."
-      ]
-    }
-  };
-
-  // ../../extension/src/history/questionList.js
-  function progress({ results }) {
-    if (!results.length) return "Not practiced yet";
-    return `Latest score ${results.at(-1).score} / 5 (${results.at(-1).label})`;
-  }
-  function questionItem(record, { onPractice, onView, onDelete }) {
-    const { type, title, createdAt, results } = record;
-    const action = (name, onClick) => h("button", { type: "button", onClick, ariaLabel: `${name}: ${title}` }, name);
-    const buttons = [action("Practice again", () => onPractice(record))];
-    if (results.length) buttons.push(action("View records", () => onView(record)));
-    buttons.push(action("Delete", () => onDelete(record)));
-    return h(
-      "li",
-      { className: "card stack" },
-      h(
-        "div",
-        {},
-        h("small", {}, `${TASKS[type].name} · ${createdAt}`),
-        h("h3", {}, title),
-        h("small", {}, progress(record))
-      ),
-      h("div", { className: "tools" }, ...buttons)
-    );
-  }
-  function questionList(read, actions) {
-    const list = h("ul", { className: "plain stack" });
-    const empty = h(
-      "p",
-      { className: "muted", hidden: true },
-      "Questions you generate or paste appear here, so you can practice them again and review your records."
-    );
-    const element = h("fieldset", {}, h("legend", {}, "Your questions"), empty, list);
-    async function load() {
-      const records = await read();
-      empty.hidden = records.length > 0;
-      list.replaceChildren(...records.map((record) => questionItem(record, actions)));
-    }
-    return {
-      element,
-      update(state) {
-        element.disabled = isBusy(state);
-        if (!element.disabled) void load();
-      }
-    };
-  }
+  var removeQuestion = (platform, id) => changeHistory(platform, (records) => records.filter((r) => r.id !== id));
 
   // ../../extension/src/saving/recordingLink.js
   var LABEL = "Recording: ";
@@ -420,9 +330,8 @@
       lines.push("(none)");
     } else {
       for (const err of errors) {
-        lines.push(
-          `- [${err.type}] "${err.incorrect}" → ${err.suggestion} (${err.explanation})`
-        );
+        const line2 = `- [${err.type}] "${err.incorrect}" → ${err.suggestion} (${err.explanation})`;
+        lines.push(line2.replaceAll(/\s+/g, " "));
       }
     }
     lines.push("");
@@ -654,18 +563,18 @@ RULES:
     store.dispatch("GENERATE_START");
     try {
       let doc = await platform.getDoc();
-      const question = await getQuestion();
+      const { title: title2, content, questions: questions2 } = await getQuestion();
       if (platform.openPracticeTab) {
-        doc = await platform.openPracticeTab(doc, `${localTime()} ${type}: ${question.title}`);
+        doc = await platform.openPracticeTab(doc, `${localTime()} ${type}: ${title2}`);
       }
-      store.dispatch("OPEN_QUESTION", await addQuestion(platform, { ...question, type, doc }));
+      store.dispatch("OPEN_QUESTION", await addQuestion(platform, { type, title: title2, content, questions: questions2, doc }));
     } catch (e) {
       store.dispatch("FAIL", errorMessage(e));
       return;
     }
     const { title, prompt, questions } = store.state;
-    const content = [prompt, ...questions].join("\n\n");
-    store.dispatch("QUEUE_SAVE", formatPromptBlock({ type, title, content }));
+    const text = [prompt, ...questions].join("\n\n");
+    store.dispatch("QUEUE_SAVE", formatPromptBlock({ type, title, content: text }));
     await save();
   }
   var startGenerated = (ctx, type) => startSession(
@@ -674,6 +583,256 @@ RULES:
     async () => generateQuestion(await geminiConfig(ctx.platform), type)
   );
   var startCustom = (ctx, type, text) => startSession(ctx, type, async () => parseCustomQuestion(type, text));
+
+  // ../../extension/src/history/openRecord.js
+  var withDoc = async (platform, record) => platform.openPracticeTab ? record : { ...record, doc: await platform.getDoc() };
+  async function practiceAgain(ctx, record) {
+    if (record.shared) await startSession(ctx, record.type, async () => record);
+    else ctx.store.dispatch("OPEN_QUESTION", await withDoc(ctx.platform, record));
+  }
+  var viewRecords = async ({ platform, store }, record) => store.dispatch("OPEN_RECORDS", await withDoc(platform, record));
+  async function deleteRecord({ platform, store }, { id, title, doc, shared }) {
+    store.dispatch("SET_STATUS", `Deleting “${title}”…`);
+    try {
+      if (shared) {
+        throw new Error("It shares a tab with other questions. Delete its text in Google Docs, then sync.");
+      }
+      await platform.deletePracticeTab?.(doc);
+      await removeQuestion(platform, id);
+      store.dispatch("SET_STATUS", `Deleted “${title}”.`);
+    } catch (e) {
+      store.dispatch("FAIL", `“${title}” was not deleted. ${errorMessage(e)}`);
+    }
+  }
+
+  // ../../extension/src/question/tasks.js
+  var TASKS = {
+    Email: {
+      section: "Writing",
+      name: "Write an Email",
+      detail: "7 minutes",
+      directions: [
+        "You will read some information and use it to write an email.",
+        "You will have 7 minutes to write the email."
+      ]
+    },
+    Academic: {
+      section: "Writing",
+      name: "Write for an Academic Discussion",
+      detail: "10 minutes",
+      directions: [
+        "A professor has posted a question and students have responded. Write a post that contributes to the discussion.",
+        "You will have 10 minutes to write. An effective response contains at least 100 words."
+      ]
+    },
+    Speaking: {
+      section: "Speaking",
+      name: "Take an Interview",
+      detail: "4 questions, 45 seconds each",
+      directions: [
+        "An interviewer will introduce a topic and ask you 4 questions. You will hear each question once and will not see it.",
+        "You will have 45 seconds to answer each question, with no time to prepare. Recording starts right after the question."
+      ]
+    }
+  };
+
+  // ../../extension/src/history/questionList.js
+  function progress({ results }) {
+    if (!results.length) return "Not practiced yet";
+    return `Latest score ${results.at(-1).score} / 5 (${results.at(-1).label})`;
+  }
+  function questionItem(record, { onPractice, onView, onDelete }) {
+    const { type, title, createdAt, results } = record;
+    const action = (name, onClick) => h("button", { type: "button", onClick, ariaLabel: `${name}: ${title}` }, name);
+    const buttons = [action("Practice again", () => onPractice(record))];
+    if (results.length) buttons.push(action("View records", () => onView(record)));
+    buttons.push(action("Delete", () => onDelete(record)));
+    return h(
+      "li",
+      { className: "card stack" },
+      h(
+        "div",
+        {},
+        h("small", {}, `${TASKS[type].name} · ${createdAt}`),
+        h("h3", {}, title),
+        h("small", {}, progress(record))
+      ),
+      h("div", { className: "tools" }, ...buttons)
+    );
+  }
+  function questionList({ read, sync, canSync }, actions) {
+    const list = h("ul", { className: "plain stack" });
+    const empty = h(
+      "p",
+      { className: "muted", hidden: true },
+      "Questions you generate or paste appear here, so you can practice them again and review your records."
+    );
+    const syncStatus = h("p", { role: "status", className: "muted" });
+    const syncButton = h("button", { type: "button", hidden: !sync }, "Sync with Google Docs");
+    const element = h(
+      "fieldset",
+      { className: "stack" },
+      h("legend", {}, "Your questions"),
+      h("div", { className: "row" }, syncButton, syncStatus),
+      empty,
+      list
+    );
+    async function load() {
+      const records = await read();
+      empty.hidden = records.length > 0;
+      list.replaceChildren(...records.map((record) => questionItem(record, actions)));
+    }
+    async function runSync() {
+      syncButton.disabled = true;
+      syncStatus.textContent = "Syncing…";
+      try {
+        await sync();
+        syncStatus.textContent = "Up to date with Google Docs.";
+      } catch (e) {
+        syncStatus.textContent = `Not synced. ${errorMessage(e)}`;
+      }
+      syncButton.disabled = false;
+      await load();
+    }
+    syncButton.addEventListener("click", runSync);
+    return {
+      element,
+      update(state) {
+        element.disabled = isBusy(state);
+        if (!element.disabled) void load();
+      },
+      /** On its own only where no sign-in window would pop up. */
+      async onShow() {
+        if (sync && !syncButton.disabled && await canSync()) await runSync();
+      }
+    };
+  }
+
+  // ../../extension/src/history/parseTab.js
+  var SESSION = /^=== TOEFL (?:Practice|Writing Session|Speaking Session) ===$/;
+  var SECTION = /^## (Prompt|Essay(?: \(attempt \d+\))?|GRADING FAILED|Score|Feedback|Polished version|Errors|Question \d|Transcript)$/;
+  var ERROR = /^- \[([^\]]+)\] "(.*)" → (.*) \((.*)\)$/;
+  function split(lines, pattern) {
+    const parts = [];
+    for (const line2 of lines) {
+      const heading = pattern.exec(line2);
+      if (heading) parts.push({ name: heading[1], lines: [] });
+      else parts.at(-1)?.lines.push(line2);
+    }
+    return parts;
+  }
+  var textOf = (lines) => lines.join("\n").trim();
+  function take(lines, name) {
+    const at = lines.findIndex((line2) => line2.startsWith(`${name}: `));
+    return at === -1 ? "" : lines.splice(at, 1)[0].slice(name.length + 2).trim();
+  }
+  var timeOf = (lines) => take(lines, "Time").replace(/\.\d{3}$/, "");
+  function parseErrors(lines) {
+    return lines.map((line2) => ERROR.exec(line2)).filter(Boolean).map(([, type, incorrect, suggestion, explanation]) => ({
+      type,
+      incorrect,
+      suggestion,
+      explanation
+    }));
+  }
+  var FIELDS = {
+    Score: (lines) => ({ score: Number(textOf(lines) || Number.NaN) }),
+    Feedback: (lines) => ({ feedback: textOf(lines) }),
+    "Polished version": (lines) => ({ polished: textOf(lines) }),
+    Errors: (lines) => ({ errors: parseErrors(lines) }),
+    Transcript: (lines) => ({ transcript: textOf(lines) })
+  };
+  function parseResults(sections, sessionTime) {
+    const results = [];
+    for (const { name, lines } of sections) {
+      if (name.startsWith("Essay")) {
+        const label = `Attempt ${/\d+/.exec(name)?.[0] ?? 1}`;
+        results.push({ label, time: timeOf(lines), essay: textOf(lines) });
+      } else if (name.startsWith("Question")) {
+        take(lines, "Recording");
+        results.push({ label: name, time: sessionTime, question: textOf(lines) });
+      } else if (results.length && FIELDS[name]) {
+        Object.assign(results.at(-1), FIELDS[name](lines));
+      }
+    }
+    return results.filter((result) => Number.isFinite(result.score)).map((result) => ({ feedback: "", polished: "", errors: [], ...result }));
+  }
+  function parsePrompt(type, lines) {
+    const title = take(lines, "Title");
+    try {
+      return TASKS[type] ? { ...parseCustomQuestion(type, textOf(lines)), type, title } : null;
+    } catch {
+      return null;
+    }
+  }
+  function questionFromAnswers(title, introduction, results) {
+    const questions = [1, 2, 3, 4].map(
+      (n) => results.find((r) => r.label === `Question ${n}`)?.question ?? ""
+    );
+    return questions.every(Boolean) && introduction ? { type: "Speaking", title, content: introduction, questions } : null;
+  }
+  function parseTab(text) {
+    const records = [];
+    for (const { lines } of split(text.split(/[\n\v]/), SESSION)) {
+      const firstSection = lines.findIndex((line2) => SECTION.test(line2));
+      const head2 = lines.slice(0, firstSection);
+      const [first, ...rest] = split(lines, SECTION);
+      if (!first) continue;
+      const createdAt = timeOf(head2);
+      if (first.name === "Prompt") {
+        const question2 = parsePrompt(take(head2, "Type"), first.lines);
+        if (question2) records.push({ ...question2, createdAt, results: parseResults(rest, "") });
+        continue;
+      }
+      const title = take(head2, "Title");
+      const results = parseResults([first, ...rest], createdAt);
+      const asked = records.findLast((r) => r.type === "Speaking" && r.title === title);
+      const question = asked ? null : questionFromAnswers(title, textOf(head2), results);
+      if (asked) asked.results.push(...results);
+      else if (question) records.push({ ...question, createdAt, results });
+    }
+    return records;
+  }
+
+  // ../../extension/src/history/syncHistory.js
+  var tabKey = ({ id, tabId }) => `${id}/${tabId}`;
+  function recordsOf({ doc, text }) {
+    const records = parseTab(text);
+    const shared = records.length > 1;
+    return records.map((record, i) => ({ ...record, id: `${tabKey(doc)}/${i}`, doc, shared }));
+  }
+  function mergeHistory({ before, now, tabs, unsaved }) {
+    const readDocs = new Set(tabs.map((tab) => tab.doc.id));
+    const readTabs = new Set(tabs.map((tab) => tabKey(tab.doc)));
+    const parsed = tabs.flatMap(recordsOf).reverse();
+    const parsedTabs = new Set(parsed.map((r) => tabKey(r.doc)));
+    const resultsBefore = new Map(before.map((r) => [r.id, r.results.length]));
+    const keepsLocal = (record) => {
+      const key = tabKey(record.doc);
+      const changedMeanwhile = resultsBefore.get(record.id) !== record.results.length;
+      if (!readDocs.has(record.doc.id) || changedMeanwhile || unsaved.has(key)) return true;
+      return readTabs.has(key) && !parsedTabs.has(key);
+    };
+    const local = now.filter(keepsLocal);
+    const localTabs = new Set(local.map((r) => tabKey(r.doc)));
+    const nowIds = new Set(now.map((r) => r.id));
+    const deletedTabs = new Set(
+      before.filter((r) => !nowIds.has(r.id)).map((r) => tabKey(r.doc))
+    );
+    const idOfTab = new Map(now.filter((r) => !r.shared).map((r) => [tabKey(r.doc), r.id]));
+    const fromDocs = parsed.filter((r) => !localTabs.has(tabKey(r.doc)) && !deletedTabs.has(tabKey(r.doc))).map((r) => r.shared ? r : { ...r, id: idOfTab.get(tabKey(r.doc)) ?? r.id });
+    return [...local, ...fromDocs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  async function syncHistory({ platform, store }) {
+    const unsavedTabs = () => store.state.pending.map(({ doc }) => tabKey(doc));
+    const unsavedBefore = unsavedTabs();
+    const before = await readHistory(platform);
+    const tabs = await platform.readPracticeTabs();
+    await changeHistory(
+      platform,
+      (now) => mergeHistory({ before, now, tabs, unsaved: /* @__PURE__ */ new Set([...unsavedBefore, ...unsavedTabs()]) })
+    );
+  }
 
   // ../../extension/src/screens/screen.js
   function currentScreen(state) {
@@ -900,7 +1059,8 @@ In the future, self-driving cars may become common. How do you think they will c
       update(state) {
         for (const control of [tasks, generate, custom.button]) control.disabled = isBusy(state);
         questions.update(state);
-      }
+      },
+      onShow: questions.onShow
     };
   }
 
@@ -1132,6 +1292,7 @@ In the future, self-driving cars may become common. How do you think they will c
         bar.update(state);
         setText(title, `Results: ${state.title}`);
         setText(again, state.type === "Speaking" ? "Start the interview again" : "Revise my answer");
+        again.hidden = !state.canContinue;
         again.disabled = leave.disabled = grade.disabled = isBusy(state);
         grade.hidden = !hasUngradedRecordings(state);
         for (const part of parts) part.update(state);
@@ -1939,7 +2100,12 @@ ${interviewerStyles}`;
   }
   function createQuestionList(ctx, confirmDelete) {
     const { platform } = ctx;
-    return questionList(() => readHistory(platform), {
+    const source = {
+      read: () => readHistory(platform),
+      sync: platform.readPracticeTabs && (() => syncHistory(ctx)),
+      canSync: platform.canReachGoogle
+    };
+    return questionList(source, {
       onPractice: (record) => practiceAgain(ctx, record),
       onView: (record) => viewRecords(ctx, record),
       async onDelete(record) {
@@ -1980,6 +2146,7 @@ ${interviewerStyles}`;
       for (const [name, { element }] of Object.entries(screens)) element.hidden = name !== next;
       if (shown) screens[next].element.querySelector("#essay, h1").focus();
       shown = next;
+      void screens[next].onShow?.();
     };
   }
   function attachShadow(host, ...children) {

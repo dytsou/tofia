@@ -15,6 +15,8 @@ import { initialState, reduce } from "./practiceState.js";
  *   fetch: typeof fetch,
  *   getDoc: () => Promise<DocTarget>,
  *   openPracticeTab?: (doc: DocTarget, title: string) => Promise<DocTarget>,
+ *   readPracticeTabs?: () => Promise<{ doc: DocTarget, text: string }[]>,
+ *   canReachGoogle?: () => Promise<boolean>,
  *   deletePracticeTab?: (doc: DocTarget) => Promise<void>,
  *   appendToDoc: (doc: DocTarget, text: string) => Promise<void>,
  *   drive?: import("../shared/authorized.js").GoogleAuth & { getFolderId: () => Promise<string> },

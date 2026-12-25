@@ -61,12 +61,13 @@ async function requestToken(interactive) {
   return token;
 }
 
-async function findToken() {
+async function findToken(mayShowWindow = true) {
   const { [STORAGE_KEY]: saved } = await chrome.storage.session.get(STORAGE_KEY);
   if (saved?.expiresAt > Date.now()) return saved.token;
   try {
     return await requestToken(false);
-  } catch {
+  } catch (e) {
+    if (!mayShowWindow) throw e;
     return requestToken(true); // first sign-in, or Google needs the user to choose
   }
 }
@@ -74,7 +75,6 @@ async function findToken() {
 /** @type {Promise<string> | null} */
 let pending = null;
 
-/** @type {import("../src/shared/authorized.js").GoogleAuth} */
 export const googleAuth = {
   /** Requests at the same time share one sign-in window. */
   getToken() {
@@ -82,6 +82,15 @@ export const googleAuth = {
       pending = null;
     });
     return pending;
+  },
+  /** Whether a token is there or can be had without showing a window. */
+  async hasAccess() {
+    try {
+      await findToken(false);
+      return true;
+    } catch {
+      return false;
+    }
   },
   dropToken: () => chrome.storage.session.remove(STORAGE_KEY),
 };

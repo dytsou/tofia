@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { appendToDoc, deleteTab } from "./docsApi.js";
-import { getPracticeDoc, openPracticeTab } from "./practiceDoc.js";
+import { getPracticeDoc, openPracticeTab, readPracticeTabs } from "./practiceDoc.js";
 
 let session;
 beforeEach(() => {
@@ -201,5 +201,25 @@ describe("deleteTab", () => {
     await deleteTab(doc);
     fail(403);
     await assert.rejects(deleteTab(doc), /403/);
+  });
+});
+
+describe("readPracticeTabs", () => {
+  it("returns the text of every tab, nested ones too", async () => {
+    const tab = (tabId, text, childTabs) => ({
+      tabProperties: { tabId },
+      documentTab: { body: { content: [{}, { paragraph: { elements: [{ textRun: { content: text } }, {}] } }] } },
+      childTabs,
+    });
+    mockFetch((url) =>
+      Response.json(
+        url.includes("drive/v3")
+          ? { files: [{ id: "d1", name: "Log" }] }
+          : { tabs: [tab("t.0", "a\n", [tab("t.1", "b\n")])] },
+      ),
+    );
+    const tabs = await readPracticeTabs();
+    assert.deepEqual(tabs.map(({ doc, text }) => [doc.tabId, text]), [["t.0", "a\n"], ["t.1", "b\n"]]);
+    assert.equal(tabs[1].doc.url, "https://docs.google.com/document/d/d1/edit?tab=t.1");
   });
 });

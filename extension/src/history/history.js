@@ -1,6 +1,6 @@
 /**
  * Every question the user opened, with its graded answers, newest first.
- * shortcut: lives in this browser only (up to 10 MB in Chrome), move it to a file in Drive if people practice on several computers.
+ * The extension keeps it in step with the practice Docs (see syncHistory.js). For the userscript it is the only copy.
  * @typedef {{
  *   id: string,
  *   createdAt: string,
@@ -9,8 +9,10 @@
  *   content: string,
  *   questions: string[],
  *   doc: import("../app/store.js").DocTarget,
+ *   shared?: boolean,
  *   results: import("../app/practiceState.js").Result[],
  * }} QuestionRecord
+ * `shared` means that its Doc tab holds other questions too.
  */
 
 import { localTime } from "../shared/timers.js";
@@ -24,20 +26,20 @@ const KEY = "history";
 export const readHistory = async (platform) => (await platform.getValue(KEY)) ?? [];
 
 // Read again before every write: in the userscript each open Doc writes to the same list.
-const update = async (platform, change) =>
+export const changeHistory = async (platform, change) =>
   platform.setValue(KEY, change(await readHistory(platform)));
 
 /** @returns {Promise<QuestionRecord>} */
 export async function addQuestion(platform, question) {
   const record = { ...question, id: crypto.randomUUID(), createdAt: localTime(), results: [] };
-  await update(platform, (records) => [record, ...records]);
+  await changeHistory(platform, (records) => [record, ...records]);
   return record;
 }
 
 export const addResults = (platform, id, results) =>
-  update(platform, (records) =>
+  changeHistory(platform, (records) =>
     records.map((r) => (r.id === id ? { ...r, results: [...r.results, ...results] } : r)),
   );
 
 export const removeQuestion = (platform, id) =>
-  update(platform, (records) => records.filter((r) => r.id !== id));
+  changeHistory(platform, (records) => records.filter((r) => r.id !== id));

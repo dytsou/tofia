@@ -1,6 +1,9 @@
 import { isBusy } from "../app/practiceState.js";
+import { errorMessage } from "../app/store.js";
 import { TASKS } from "../question/tasks.js";
 import { h } from "../shared/dom.js";
+
+/** @typedef {import("./history.js").QuestionRecord} QuestionRecord */
 
 function progress({ results }) {
   if (!results.length) return "Not practiced yet";
@@ -29,28 +32,61 @@ function questionItem(record, { onPractice, onView, onDelete }) {
 }
 
 /**
- * @param {() => Promise<import("./history.js").QuestionRecord[]>} read
- * @param {Record<"onPractice" | "onView" | "onDelete", (record: import("./history.js").QuestionRecord) => void>} actions
- * @returns {import("../shared/dom.js").Component}
+ * @param {{
+ *   read: () => Promise<QuestionRecord[]>,
+ *   sync?: () => Promise<void>,
+ *   canSync?: () => Promise<boolean>,
+ * }} source `sync` updates the list from Google Docs, `canSync` tells if that needs no sign-in window
+ * @param {Record<"onPractice" | "onView" | "onDelete", (record: QuestionRecord) => void>} actions
+ * @returns {import("../shared/dom.js").Component & { onShow: () => void }}
  */
-export function questionList(read, actions) {
+export function questionList({ read, sync, canSync }, actions) {
   const list = h("ul", { className: "plain stack" });
   const empty = h(
     "p",
     { className: "muted", hidden: true },
     "Questions you generate or paste appear here, so you can practice them again and review your records.",
   );
-  const element = h("fieldset", {}, h("legend", {}, "Your questions"), empty, list);
+  const syncStatus = h("p", { role: "status", className: "muted" });
+  const syncButton = h("button", { type: "button", hidden: !sync }, "Sync with Google Docs");
+  const element = h(
+    "fieldset",
+    { className: "stack" },
+    h("legend", {}, "Your questions"),
+    h("div", { className: "row" }, syncButton, syncStatus),
+    empty,
+    list,
+  );
+
   async function load() {
     const records = await read();
     empty.hidden = records.length > 0;
     list.replaceChildren(...records.map((record) => questionItem(record, actions)));
   }
+
+  async function runSync() {
+    syncButton.disabled = true;
+    syncStatus.textContent = "Syncing…";
+    try {
+      await sync();
+      syncStatus.textContent = "Up to date with Google Docs.";
+    } catch (e) {
+      syncStatus.textContent = `Not synced. ${errorMessage(e)}`;
+    }
+    syncButton.disabled = false;
+    await load();
+  }
+  syncButton.addEventListener("click", runSync);
+
   return {
     element,
     update(state) {
       element.disabled = isBusy(state);
       if (!element.disabled) void load();
+    },
+    /** On its own only where no sign-in window would pop up. */
+    async onShow() {
+      if (sync && !syncButton.disabled && (await canSync())) await runSync();
     },
   };
 }

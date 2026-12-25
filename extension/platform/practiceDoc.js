@@ -1,4 +1,4 @@
-import { addTab } from "./docsApi.js";
+import { addTab, readTexts } from "./docsApi.js";
 import { createFile, getFolderId, listFiles } from "./driveFiles.js";
 
 /** @typedef {import("../src/app/store.js").DocTarget} DocTarget */
@@ -6,6 +6,8 @@ import { createFile, getFolderId, listFiles } from "./driveFiles.js";
 const DOC_TYPE = "application/vnd.google-apps.document";
 const DOC_NAME = "Tofia Practice";
 const MAX_TITLE_LENGTH = 50;
+
+const tabUrl = (id, tabId) => `https://docs.google.com/document/d/${id}/edit?tab=${tabId}`;
 
 const createDoc = (folderId) =>
   createFile({ name: DOC_NAME, mimeType: DOC_TYPE, parents: [folderId] });
@@ -27,7 +29,7 @@ export async function getPracticeDoc() {
 export async function openPracticeTab(doc, title) {
   const open = async ({ id, name }) => {
     const tabId = await addTab(id, title.slice(0, MAX_TITLE_LENGTH));
-    return { id, name, tabId, url: `https://docs.google.com/document/d/${id}/edit?tab=${tabId}` };
+    return { id, name, tabId, url: tabUrl(id, tabId) };
   };
   try {
     return await open(doc);
@@ -35,4 +37,18 @@ export async function openPracticeTab(doc, title) {
     if (e.status !== 400) throw e;
     return open(await createDoc(await getFolderId())); // the Doc has no room for more tabs
   }
+}
+
+/** @returns {Promise<{ doc: DocTarget, text: string }[]>} every tab of every practice Doc */
+export async function readPracticeTabs() {
+  const docs = await listFiles(`mimeType='${DOC_TYPE}'`, 100);
+  const tabs = await Promise.all(
+    docs.map(async ({ id, name }) =>
+      (await readTexts(id)).map(({ tabId, text }) => ({
+        doc: { id, name, tabId, url: tabUrl(id, tabId) },
+        text,
+      })),
+    ),
+  );
+  return tabs.flat();
 }

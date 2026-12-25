@@ -7,6 +7,7 @@
  * @typedef {{
  *   phase: Phase,
  *   recordId: string,
+ *   canContinue: boolean,
  *   type: import("../question/questionPrompts.js").QuestionType,
  *   title: string,
  *   prompt: string,
@@ -33,6 +34,7 @@ export function initialState() {
   return {
     phase: "idle",
     recordId: "",
+    canContinue: true,
     type: "Email",
     title: "",
     prompt: "",
@@ -80,12 +82,13 @@ function restore(state, saved) {
   };
 }
 
-function openQuestion(state, { id, type, title, content, questions, doc, results }) {
+function openQuestion(state, { id, type, title, content, questions, doc, results, shared }) {
   return {
     ...initialState(),
     phase: "ready",
     recordId: id,
     attempt: results.length,
+    canContinue: !shared,
     type,
     title,
     prompt: content,

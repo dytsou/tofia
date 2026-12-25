@@ -64,6 +64,13 @@ describe("googleAuth", () => {
     assert.equal(listeners.size, 0);
   });
 
+  it("checks access without ever showing a window", async () => {
+    assert.equal(await googleAuth.hasAccess(), false);
+    assert.deepEqual(flows, [false]);
+    await googleAuth.getToken();
+    assert.equal(await googleAuth.hasAccess(), true);
+  });
+
   it("renews an expired token without a window", async () => {
     session.googleToken = { token: "old", expiresAt: 0 };
     answer = () => "access_token=renewed&expires_in=3600";

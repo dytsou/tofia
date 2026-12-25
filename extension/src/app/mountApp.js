@@ -2,6 +2,7 @@ import { driveOption } from "../drive/driveOption.js";
 import { readHistory } from "../history/history.js";
 import { deleteRecord, practiceAgain, viewRecords } from "../history/openRecord.js";
 import { questionList } from "../history/questionList.js";
+import { syncHistory } from "../history/syncHistory.js";
 import { startCustom, startGenerated } from "../question/startSession.js";
 import { docPanel } from "../saving/docPanel.js";
 import { footer } from "../saving/footer.js";
@@ -36,7 +37,12 @@ async function copyUnsaved(store) {
 /** @param {import("./store.js").AppContext} ctx */
 function createQuestionList(ctx, confirmDelete) {
   const { platform } = ctx;
-  return questionList(() => readHistory(platform), {
+  const source = {
+    read: () => readHistory(platform),
+    sync: platform.readPracticeTabs && (() => syncHistory(ctx)),
+    canSync: platform.canReachGoogle,
+  };
+  return questionList(source, {
     onPractice: (record) => practiceAgain(ctx, record),
     onView: (record) => viewRecords(ctx, record),
     async onDelete(record) {
@@ -82,6 +88,7 @@ function screenSwitcher(screens) {
     for (const [name, { element }] of Object.entries(screens)) element.hidden = name !== next;
     if (shown) screens[next].element.querySelector("#essay, h1").focus();
     shown = next;
+    void screens[next].onShow?.();
   };
 }
 

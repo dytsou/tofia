@@ -64,5 +64,6 @@ export function homeScreen(selected, questions, { onGenerate, onUseCustom }) {
       for (const control of [tasks, generate, custom.button]) control.disabled = isBusy(state);
       questions.update(state);
     },
+    onShow: questions.onShow,
   };
 }

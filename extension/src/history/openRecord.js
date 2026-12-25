@@ -1,4 +1,5 @@
 import { errorMessage } from "../app/store.js";
+import { startSession } from "../question/startSession.js";
 import { removeQuestion } from "./history.js";
 
 /** @typedef {import("../app/store.js").AppContext} AppContext */
@@ -9,8 +10,11 @@ const withDoc = async (platform, record) =>
   platform.openPracticeTab ? record : { ...record, doc: await platform.getDoc() };
 
 /** @param {AppContext} ctx @param {QuestionRecord} record */
-export const practiceAgain = async ({ platform, store }, record) =>
-  store.dispatch("OPEN_QUESTION", await withDoc(platform, record));
+export async function practiceAgain(ctx, record) {
+  // A shared tab has no place for more answers to this question, so it gets a tab of its own.
+  if (record.shared) await startSession(ctx, record.type, async () => record);
+  else ctx.store.dispatch("OPEN_QUESTION", await withDoc(ctx.platform, record));
+}
 
 /** @param {AppContext} ctx @param {QuestionRecord} record */
 export const viewRecords = async ({ platform, store }, record) =>
@@ -21,9 +25,12 @@ export const viewRecords = async ({ platform, store }, record) =>
  * @param {AppContext} ctx
  * @param {QuestionRecord} record
  */
-export async function deleteRecord({ platform, store }, { id, title, doc }) {
+export async function deleteRecord({ platform, store }, { id, title, doc, shared }) {
   store.dispatch("SET_STATUS", `Deleting “${title}”…`);
   try {
+    if (shared) {
+      throw new Error("It shares a tab with other questions. Delete its text in Google Docs, then sync.");
+    }
     await platform.deletePracticeTab?.(doc);
     await removeQuestion(platform, id);
     store.dispatch("SET_STATUS", `Deleted “${title}”.`);

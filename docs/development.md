@@ -46,7 +46,7 @@ extension/
     writing/   編輯器與評分
     speaking/  動畫面試官、錄音與評分
     scoring/   分數與錯誤分類、成績卡片
-    history/   題庫與作答紀錄
+    history/   題庫與作答紀錄、從 Google 文件解析與同步
     saving/    文件內容格式、待存佇列、存檔狀態、嵌入的文件
     settings/  API key 與模型設定
     gemini/    Gemini API 呼叫

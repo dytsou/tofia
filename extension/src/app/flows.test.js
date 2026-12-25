@@ -139,4 +139,18 @@ describe("history", () => {
     assert.equal(store.state.error, "");
     assert.deepEqual(await readHistory(platform), []);
   });
+
+  it("gives a question from a shared tab its own, and does not delete that tab", async () => {
+    const { ctx, store, platform } = await setup();
+    await startCustom(ctx, "Email", "Question");
+    const [record] = await readHistory(platform);
+    const shared = { ...record, shared: true };
+    platform.deletePracticeTab = async () => assert.fail("would delete other questions");
+    await deleteRecord(ctx, shared);
+    assert.match(store.state.error, /shares a tab/);
+    platform.openPracticeTab = async () => ({ ...doc, tabId: "t.own" });
+    await practiceAgain(ctx, shared);
+    assert.equal(store.state.doc.tabId, "t.own");
+    assert.equal((await readHistory(platform)).length, 2);
+  });
 });
