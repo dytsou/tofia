@@ -18,7 +18,7 @@ export function writingScreen({ onEssay, onScore, onLeave }: Actions): Component
   const leave = h("button", { type: "button", onClick: onLeave }, "Exit");
   const submit = h("button", { type: "submit", className: "primary" }, "Submit");
   const bar = topBar(hideable("Time", clock), leave, submit);
-  const prompt = <section className="prompt" tabIndex={0} ariaLabel="Question" />;
+  const prompt = h("section", { className: "prompt", tabIndex: 0, ariaLabel: "Question" }); // focusable, to scroll with the keyboard
   const response = editor(onEssay);
   return {
     element: (

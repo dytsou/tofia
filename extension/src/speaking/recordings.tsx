@@ -4,7 +4,11 @@ import { type Component, h } from "../shared/dom";
 const recordingItem = ({ number, blob }: Recording) => (
   <li>
     {`Question ${number}`}
-    <audio controls src={URL.createObjectURL(blob)} ariaLabel={`Your answer to question ${number}`} />
+    {h("audio", {
+      controls: true,
+      src: URL.createObjectURL(blob),
+      ariaLabel: `Your answer to question ${number}`,
+    })}
   </li>
 );
 

@@ -7,7 +7,7 @@ interface Actions {
 
 /** Status, errors, and text that is not in the Doc yet. */
 export function notices({ onRetrySave, onCopyUnsaved }: Actions): Component {
-  const status = <p role="status" />;
+  const status = <output />;
   const busy = <progress ariaLabel="Working" />;
   const error = <p role="alert" className="alert" />;
   const saveError = <p role="alert" />;

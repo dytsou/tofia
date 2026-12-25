@@ -27,7 +27,7 @@ h1, h2, h3, p, ul, fieldset { margin: 0; }
 h1 { font-size: 1.125rem; }
 h2 { font-size: 1.375rem; }
 h3 { font-size: 1rem; }
-p { overflow-wrap: anywhere; }
+p, output { display: block; overflow-wrap: anywhere; }
 a { color: var(--accent); }
 small, .muted { color: var(--muted); font-size: 0.875rem; }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; }

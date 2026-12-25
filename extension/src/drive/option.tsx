@@ -12,7 +12,7 @@ export const savesToDrive = async (platform: Platform) =>
  * `available` is false where the platform has no Drive access.
  */
 export function driveOption(platform: Platform): Component & { available: boolean } {
-  const message = <p role="status" />;
+  const message = <output />;
   const box = h("input", { type: "checkbox", id: "drive", "aria-describedby": "drive-help" });
   let connecting = false;
   let busy = false;

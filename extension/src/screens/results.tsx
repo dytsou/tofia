@@ -16,7 +16,7 @@ export function resultsScreen({ onAgain, onGrade, onLeave }: Actions): Component
   const grade = h("button", { type: "button", onClick: onGrade }, "Grade recordings and save to Doc");
   const bar = topBar(again, leave);
   const parts = [recordingList(), resultCards()];
-  const title = <h2 />;
+  const title = h("h2");
   return {
     element: (
       <div className="screen">

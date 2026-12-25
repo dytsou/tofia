@@ -5,7 +5,7 @@ import { topBar } from "./topBar";
 
 export function interviewScreen({ onStop }: { onStop: () => void }): Component {
   const bar = topBar(<button type="button" onClick={onStop}>Stop interview</button>);
-  const label = <label htmlFor="answer-time" />;
+  const label = h("label", { htmlFor: "answer-time" });
   const time = h("progress", { id: "answer-time", max: TIMER_SECONDS.Speaking });
   const recording = (
     <div className="recording">

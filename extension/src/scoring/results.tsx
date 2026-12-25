@@ -15,12 +15,12 @@ const errorItem = ({ type, incorrect, suggestion, explanation }: AnswerError) =>
 );
 
 const fold = (title: string, text: string | undefined, open = false) =>
-  text && (
+  text ? (
     <details open={open}>
       <summary>{title}</summary>
       <p className="polished">{text}</p>
     </details>
-  );
+  ) : null;
 
 const resultCard = (result: Result) => (
   <article className="card stack">

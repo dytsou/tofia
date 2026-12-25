@@ -59,7 +59,7 @@ const ERROR_TYPE_ALIASES: Record<string, string> = {
 };
 
 /** Same mapping as backend/src/lib/errorTypes.ts normalizeErrorType. */
-export function normalizeErrorType(raw: unknown) {
+export function normalizeErrorType(raw: string | null | undefined) {
   const name = String(raw ?? "").trim().toLowerCase();
   return (
     CANONICAL_ERROR_TYPES.find((type) => type.toLowerCase() === name) ??

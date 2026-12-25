@@ -101,9 +101,7 @@ const errorLine = ({ type, incorrect, suggestion, explanation }: AnswerError) =>
 function evaluationLines({ score, feedback, polished, errors }: Partial<Evaluation>) {
   const lines = ["## Score", String(score ?? ""), "", "## Feedback", feedback ?? "", ""];
   if (polished) lines.push("## Polished version", polished, "");
-  lines.push("## Errors");
-  lines.push(...(errors?.length ? errors.map(errorLine) : ["(none)"]));
-  lines.push("");
+  lines.push("## Errors", ...(errors?.length ? errors.map(errorLine) : ["(none)"]), "");
   return lines;
 }
 

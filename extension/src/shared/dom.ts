@@ -7,12 +7,12 @@ type Listeners = {
 /** Properties, attributes, or onEvent listeners. */
 type Props<E> = Partial<Omit<E, "children" | "style" | keyof Listeners>> &
   Listeners & { [attribute: `aria-${string}` | `data-${string}`]: string };
-type Child = Node | string | number | false | null | undefined | Child[];
+type Child = Node | string | number | false | null | Child[];
 
 function append(el: Element, children: Child[]) {
   for (const child of children) {
     if (Array.isArray(child)) append(el, child);
-    else if (child !== false && child != null) el.append(child instanceof Node ? child : String(child));
+    else if (child !== false && child !== null) el.append(child instanceof Node ? child : String(child));
   }
 }
 
@@ -26,7 +26,7 @@ export function h<T extends keyof Tags>(tag: T, props?: Props<Tags[T]> | null, .
   for (const [name, value] of Object.entries(props ?? {})) {
     if (name.startsWith("on")) el.addEventListener(name.slice(2).toLowerCase(), value as EventListener);
     else if (name in el) Object.assign(el, { [name]: value });
-    else el.setAttribute(name, String(value));
+    else el.setAttribute(name, value as string);
   }
   append(el, children);
   return el;

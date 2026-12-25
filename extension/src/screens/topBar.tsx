@@ -4,7 +4,7 @@ import { type Component, h, setText } from "../shared/dom";
 /** Dark bar on top of every test screen: section and task on the left, controls on the right. */
 export function topBar(...controls: HTMLElement[]): Component {
   const section = <span className="section" />;
-  const name = <h1 tabIndex={-1} />;
+  const name = h("h1", { tabIndex: -1 });
   return {
     element: (
       <header className="topbar">

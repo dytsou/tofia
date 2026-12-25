@@ -69,7 +69,7 @@ export function editor(onEssay: (text: string) => void): Editor {
     element: (
       <div className="editor">
         <div className="toolbar">
-          <div role="group" ariaLabel="Editing" className="tools">{buttons}</div>
+          <fieldset ariaLabel="Editing" className="tools">{buttons}</fieldset>
           {hideable("Word Count", words)}
         </div>
         <div className="sheet">

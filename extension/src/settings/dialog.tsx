@@ -15,22 +15,24 @@ function geminiFields() {
   const key = textField("key", { type: "password", autofocus: true, "aria-describedby": "key-help" });
   const model = textField("model", { placeholder: DEFAULT_GEMINI_MODEL });
   const saved = <span />;
-  const elements = [
-    <label htmlFor="key">Gemini API key</label>,
-    key,
-    <small id="key-help">
-      {saved}
-      <a href={KEY_PAGE} target="_blank" rel="noopener">Get a free key from Google AI Studio</a>
-      . It is stored only in this browser.
-    </small>,
-    <label htmlFor="model">Gemini model (optional)</label>,
-    model,
-  ];
-  return { key, model, saved, elements };
+  const element = (
+    <div className="stack">
+      <label htmlFor="key">Gemini API key</label>
+      {key}
+      <small id="key-help">
+        {saved}
+        <a href={KEY_PAGE} target="_blank" rel="noopener">Get a free key from Google AI Studio</a>
+        . It is stored only in this browser.
+      </small>
+      <label htmlFor="model">Gemini model (optional)</label>
+      {model}
+    </div>
+  );
+  return { key, model, saved, element };
 }
 
 export function settingsDialog(platform: Platform) {
-  const { key, model, saved, elements } = geminiFields();
+  const { key, model, saved, element: fields } = geminiFields();
   const error = <p role="alert" />;
   const save = h("button", { type: "submit", className: "primary" }, "Save settings");
 
@@ -61,7 +63,7 @@ export function settingsDialog(platform: Platform) {
     { "aria-labelledby": "settings-title" },
     <h1 id="settings-title">Settings</h1>,
     <form className="stack" onSubmit={onSubmit(submit)}>
-      {elements}
+      {fields}
       {error}
       <div className="row">
         <button type="button" onClick={() => element.close()}>Cancel</button>

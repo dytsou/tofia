@@ -32,7 +32,7 @@ export function directionsScreen(drive: ReturnType<typeof driveOption>, { onBegi
       drive.update(state);
       if (state.type === shown) return;
       shown = state.type;
-      directions.replaceChildren(...TASKS[shown].directions.map((text) => <p>{text}</p>));
+      directions.replaceChildren(...TASKS[shown].directions.map((text) => h("p", {}, text)));
       drive.element.hidden = !drive.available || shown !== "Speaking";
     },
   };

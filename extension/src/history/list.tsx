@@ -51,7 +51,7 @@ export function questionList({ read, sync, canSync }: Source, actions: Actions):
       Questions you generate or paste appear here, so you can practice them again and review your records.
     </p>
   );
-  const syncStatus = <p role="status" className="muted" />;
+  const syncStatus = <output className="muted" />;
   const syncButton = h("button", { type: "button", hidden: !sync }, "Sync with Google Docs");
   const element = h(
     "fieldset",

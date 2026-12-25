@@ -29,7 +29,7 @@ export function footer(docToggle: HTMLElement, { onSettings, onClose }: Actions)
         <small>Unofficial practice tool, not affiliated with ETS</small>
         {docToggle}
         <button type="button" onClick={onSettings}>Settings</button>
-        {onClose && close}
+        {onClose ? close : null}
       </footer>
     ),
     update(state) {
