@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatClock, softDecrement, timerSecondsForType } from "./timers.js";
+import { formatClock, localTime, softDecrement, timerSecondsForType } from "./timers.js";
 
 describe("timers", () => {
   it("uses Practice.tsx durations", () => {
     assert.equal(timerSecondsForType("Email"), 420);
     assert.equal(timerSecondsForType("Academic"), 600);
+  });
+
+  it("writes the full local date and time", () => {
+    assert.match(localTime(), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   });
 
   it("formats the clock", () => {

@@ -1,6 +1,6 @@
 import { appendToDoc } from "./docsApi.js";
 import { googleAuth } from "./googleAuth.js";
-import { getPracticeDoc } from "./practiceDoc.js";
+import { getPracticeDoc, openPracticeTab } from "./practiceDoc.js";
 
 /** @type {import("../src/app/store.js").Platform} */
 export const extensionPlatform = {
@@ -9,6 +9,7 @@ export const extensionPlatform = {
   setValue: (key, value) => chrome.storage.local.set({ [key]: value }),
   fetch: (...args) => fetch(...args),
   getDoc: getPracticeDoc,
+  openPracticeTab,
   appendToDoc,
   drive: googleAuth,
 };

@@ -6,13 +6,14 @@ import { initialState, reduce } from "./practiceState.js";
  */
 
 /**
- * What the extension and the userscript each provide. Only the extension has `drive`.
+ * What the extension and the userscript each provide. Only the extension has `drive` and `openPracticeTab`.
  * @typedef {{
  *   stateKey: string,
  *   getValue: (key: string) => Promise<any>,
  *   setValue: (key: string, value: any) => unknown,
  *   fetch: typeof fetch,
  *   getDoc: () => Promise<DocTarget>,
+ *   openPracticeTab?: (doc: DocTarget, title: string) => Promise<DocTarget>,
  *   appendToDoc: (doc: DocTarget, text: string) => Promise<void>,
  *   drive?: import("../shared/authorized.js").GoogleAuth,
  * }} Platform

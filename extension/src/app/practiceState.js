@@ -3,7 +3,7 @@
  * @typedef {"idle"|"generating"|"ready"|"practicing"|"recording"|"scoring"|"scored"} Phase
  * @typedef {import("./store.js").DocTarget} DocTarget
  * @typedef {{ number: number, question: string, blob: Blob, graded: boolean, driveUrl?: string }} Recording
- * @typedef {{ label: string, score: number, feedback: string, errors: object[], transcript?: string }} Result
+ * @typedef {{ label: string, score: number, feedback: string, polished: string, errors: object[], transcript?: string }} Result
  * @typedef {{
  *   phase: Phase,
  *   type: import("../question/questionPrompts.js").QuestionType,

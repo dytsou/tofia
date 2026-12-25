@@ -61,6 +61,13 @@ details[open] > summary { margin-block-end: 0.5rem; }
 progress, audio { inline-size: 100%; }
 
 .screens { display: grid; min-block-size: 0; }
+.screens:has(> .doc:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.doc { min-block-size: 0; border-inline-start: 1px solid var(--border); }
+.doc iframe { display: block; inline-size: 100%; block-size: 100%; border: 0; }
+@media (max-width: 64rem) {
+  .screens:has(> .doc:not([hidden])) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .doc { border-inline-start: 0; border-block-start: 1px solid var(--border); }
+}
 .screen { display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; }
 .topbar {
   display: flex;
@@ -109,6 +116,7 @@ legend { padding: 0; margin-block-end: 0.75rem; font-size: 1.375rem; font-weight
 /* Keeps its space, so the picture does not jump when the answer starts. */
 .recording.off { visibility: hidden; }
 
+.polished { white-space: pre-wrap; }
 .card { padding: 1rem; border-radius: 0.25rem; background: var(--raised); }
 del { color: var(--danger); }
 ins { text-decoration: none; font-weight: 700; }

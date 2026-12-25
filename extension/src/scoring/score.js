@@ -96,6 +96,7 @@ export function parseEvaluation(parsed, normalizeType) {
   return {
     score: normalizeScore(parsed.score),
     feedback: String(parsed.feedback ?? ""),
+    polished: String(parsed.polished ?? "").trim(),
     errors: normalizeErrors(parsed.errors, normalizeType),
   };
 }

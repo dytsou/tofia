@@ -16,6 +16,7 @@
 
 - 0 到 5 分的預估分數
 - 整體回饋
+- AI 潤飾版：保留你的想法，改寫成高分水準的完整文章
 - 逐項的錯誤與修改建議
 
 ## 選擇版本
@@ -23,7 +24,8 @@
 | | Chrome 擴充功能 | Userscript |
 | --- | --- | --- |
 | 適合 | 大多數人 | 想把結果存進自己原有的文件 |
-| 結果存到 | 自動建立的練習文件 | 目前開啟的 Google 文件 |
+| 結果存到 | 自動建立的練習文件，每次練習一個分頁 | 目前開啟的 Google 文件 |
+| 在練習畫面裡看文件 | 可以 | 不需要，本來就在文件上 |
 | 把錄音存到 Google Drive | 可以 | 不支援 |
 | 需要 | Chrome、Edge 或 Brave，以及 Google 帳號 | Tampermonkey 或 Violentmonkey |
 | 安裝說明 | **[安裝擴充功能](extension/README.md)** | **[安裝 userscript](userscripts/gdocs-writing-practice/README.md)** |

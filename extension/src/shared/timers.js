@@ -18,6 +18,9 @@ export function timerSecondsForType(type) {
   throw new Error(`Unknown question type: ${type}`);
 }
 
+/** Date and time on the user's clock, such as 2026-12-25 13:05:42. */
+export const localTime = () => new Date().toLocaleString("sv-SE"); // Sweden writes dates this way
+
 /** @param {number} seconds */
 export const formatClock = (seconds) =>
   [seconds / 60, seconds % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");

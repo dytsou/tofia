@@ -7,10 +7,11 @@ function saveState({ pending, saveError }) {
 
 /**
  * Below every screen: where results go, settings, and the way out.
+ * @param {HTMLElement} docToggle
  * @param {{ onSettings: () => void, onClose?: () => void }} actions
  * @returns {import("../shared/dom.js").Component}
  */
-export function footer({ onSettings, onClose }) {
+export function footer(docToggle, { onSettings, onClose }) {
   const doc = h("a", { target: "_blank", rel: "noopener" });
   const saving = h("strong");
   const target = h("span", {}, "Saves to: ", doc, " ", saving);
@@ -19,6 +20,7 @@ export function footer({ onSettings, onClose }) {
     {},
     target,
     h("small", {}, "Unofficial practice tool, not affiliated with ETS"),
+    docToggle,
     h("button", { type: "button", onClick: onSettings }, "Settings"),
   );
   const close = h("button", { type: "button", onClick: onClose });

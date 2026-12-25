@@ -52,6 +52,12 @@ describe("sessionBlock", () => {
     assert.match(text, /\[Elaboration\]/);
   });
 
+  it("includes the polished version only when there is one", () => {
+    const block = (polished) => formatScoreBlock({ essay: "Body", score: 4, polished });
+    assert.match(block("Better"), /## Polished version\nBetter\n\n## Errors/);
+    assert.doesNotMatch(block(""), /Polished/);
+  });
+
   it("labels a revised attempt", () => {
     const text = formatScoreBlock({ essay: "Body", attempt: 2, score: 4 });
     assert.match(text, /## Essay \(attempt 2\)/);

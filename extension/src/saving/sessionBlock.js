@@ -1,3 +1,4 @@
+import { localTime } from "../shared/timers.js";
 import { recordingLine } from "./recordingLink.js";
 
 /**
@@ -12,7 +13,7 @@ const SESSION_HEADER = "=== TOEFL Writing Session ===";
  * @returns {string}
  */
 export function formatPromptBlock(session) {
-  const ts = session.timestamp ?? new Date().toISOString();
+  const ts = session.timestamp ?? localTime();
   return [
     SESSION_HEADER,
     `Type: ${session.type}`,
@@ -32,6 +33,7 @@ export function formatPromptBlock(session) {
  *   attempt?: number,
  *   score?: number | null,
  *   feedback?: string | null,
+ *   polished?: string,
  *   errors?: { type: string, incorrect: string, suggestion: string, explanation: string }[],
  *   gradingFailed?: boolean,
  *   gradingFailedReason?: string,
@@ -42,7 +44,7 @@ export function formatPromptBlock(session) {
 export function formatScoreBlock(result) {
   const heading =
     result.attempt > 1 ? `## Essay (attempt ${result.attempt})` : "## Essay";
-  const time = `Time: ${result.timestamp ?? new Date().toISOString()}`;
+  const time = `Time: ${result.timestamp ?? localTime()}`;
   const lines = ["", heading, time, "", result.essay ?? "", ""];
 
   if (result.gradingFailed) {
@@ -57,14 +59,14 @@ export function formatScoreBlock(result) {
 /**
  * @param {{ title: string, introduction: string, timestamp?: string, answers: {
  *   number: number, question: string, transcript: string, driveUrl?: string,
- *   score: number, feedback: string, errors: object[],
+ *   score: number, feedback: string, polished?: string, errors: object[],
  * }[] }} session
  * @returns {string}
  */
 export function formatSpeakingBlock(session) {
   const lines = [
     "=== TOEFL Speaking Session ===",
-    `Time: ${session.timestamp ?? new Date().toISOString()}`,
+    `Time: ${session.timestamp ?? localTime()}`,
     `Title: ${session.title}`,
     "",
     session.introduction,
@@ -83,9 +85,10 @@ export function formatSpeakingBlock(session) {
   return lines.join("\n");
 }
 
-function evaluationLines({ score, feedback, errors }) {
-  const lines = ["## Score", String(score ?? ""), ""];
-  lines.push("## Feedback", feedback ?? "", "", "## Errors");
+function evaluationLines({ score, feedback, polished, errors }) {
+  const lines = ["## Score", String(score ?? ""), "", "## Feedback", feedback ?? "", ""];
+  if (polished) lines.push("## Polished version", polished, "");
+  lines.push("## Errors");
   if (!errors?.length) {
     lines.push("(none)");
   } else {

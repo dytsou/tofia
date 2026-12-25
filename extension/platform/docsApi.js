@@ -1,62 +1,82 @@
 /**
- * Append text to the practice Doc through the official Docs API.
+ * The practice Doc's content through the official Docs API.
  * A resolved promise means Google confirmed the write.
  */
 import { findRecordingLinks } from "../src/saving/recordingLink.js";
-import { describeFailure, withToken } from "../src/shared/authorized.js";
-import { googleAuth } from "./googleAuth.js";
+import { googleRequest } from "./googleRequest.js";
 
-async function callDocs(path, body) {
-  const res = await withToken(googleAuth, (token) =>
-    fetch(`https://docs.googleapis.com/v1/documents/${path}`, {
-      method: body ? "POST" : "GET",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
-    }),
-  );
-  if (res.ok) return res.json();
-  const hint =
-    res.status === 404
-      ? ". The practice Doc was deleted or belongs to another Google account. Copy the text, then generate a question to get a new Doc."
-      : "";
-  throw new Error((await describeFailure("Google Docs", res)) + hint);
+/** @typedef {import("../src/app/store.js").DocTarget} DocTarget */
+
+const TAB_FIELDS = "tabProperties/tabId,documentTab/body/content/endIndex";
+// The user can nest tabs, up to three levels deep.
+const DOC_FIELDS = `revisionId,tabs(${TAB_FIELDS},childTabs(${TAB_FIELDS},childTabs(${TAB_FIELDS})))`;
+
+const callDocs = (path, body) =>
+  googleRequest("Google Docs", `https://docs.googleapis.com/v1/documents/${path}`, body);
+
+const flattenTabs = (tabs = []) => tabs.flatMap((tab) => [tab, ...flattenTabs(tab.childTabs)]);
+
+/** Where the text of the tab ends right now, as links need exact positions. */
+async function readEnd({ id, tabId }) {
+  const query = new URLSearchParams({ includeTabsContent: "true", fields: DOC_FIELDS });
+  const { revisionId, tabs } = await callDocs(`${id}?${query}`);
+  const all = flattenTabs(tabs);
+  const tab = tabId ? all.find((t) => t.tabProperties.tabId === tabId) : all[0];
+  if (!tab) throw new Error("The tab of this practice was deleted.");
+  return { revisionId, index: tab.documentTab.body.content.at(-1).endIndex - 1 };
 }
 
-const linkRequest = ({ url, start, end }, offset) => ({
-  updateTextStyle: {
-    range: { startIndex: offset + start, endIndex: offset + end },
-    textStyle: { link: { url } },
-    fields: "link",
-  },
-});
-
 /** Text and links go in one batch, which Docs applies completely or not at all. */
-async function linkedAppend(doc, rawText) {
+async function linkedAppend(doc, tab, rawText) {
   // Docs drops these characters on insert, which would shift the link positions.
   const text = rawText.replace(/[\u0000-\u0008\u000c-\u001f\ue000-\uf8ff]/g, "");
-  const { revisionId, body } = await callDocs(`${doc.id}?fields=revisionId,body/content/endIndex`);
-  const index = body.content.at(-1).endIndex - 1;
+  const { revisionId, index } = await readEnd(doc);
   const offset = index + 1; // the text starts after an inserted newline
+  const links = findRecordingLinks(text).map(({ url, start, end }) => ({
+    updateTextStyle: {
+      range: { ...tab, startIndex: offset + start, endIndex: offset + end },
+      textStyle: { link: { url } },
+      fields: "link",
+    },
+  }));
   return {
-    requests: [
-      { insertText: { location: { index }, text: `\n${text}` } },
-      ...findRecordingLinks(text).map((link) => linkRequest(link, offset)),
-    ],
+    requests: [{ insertText: { location: { ...tab, index }, text: `\n${text}` } }, ...links],
     // Google adjusts the positions if someone edits the Doc in between.
     writeControl: { targetRevisionId: revisionId },
   };
 }
 
-const plainAppend = (text) => ({
-  requests: [{ insertText: { endOfSegmentLocation: {}, text: `\n${text}` } }],
+const plainAppend = (tab, text) => ({
+  requests: [{ insertText: { endOfSegmentLocation: tab, text: `\n${text}` } }],
 });
 
 /**
- * @param {import("../src/app/store.js").DocTarget} doc
+ * @param {DocTarget} doc
  * @param {string} text
  */
 export async function appendToDoc(doc, text) {
-  const update = findRecordingLinks(text).length ? await linkedAppend(doc, text) : plainAppend(text);
-  await callDocs(`${doc.id}:batchUpdate`, update);
+  const tab = doc.tabId ? { tabId: doc.tabId } : {}; // without an ID Docs uses the first tab
+  try {
+    const update = findRecordingLinks(text).length
+      ? await linkedAppend(doc, tab, text)
+      : plainAppend(tab, text);
+    await callDocs(`${doc.id}:batchUpdate`, update);
+  } catch (e) {
+    if (e.status !== 404) throw e;
+    throw new Error(
+      `${e.message}. The practice Doc was deleted or belongs to another Google account. Copy the text, then generate a question to get a new Doc.`,
+    );
+  }
+}
+
+/**
+ * @param {string} docId
+ * @param {string} title
+ * @returns {Promise<string>} ID of the new tab
+ */
+export async function addTab(docId, title) {
+  const { replies } = await callDocs(`${docId}:batchUpdate`, {
+    requests: [{ addDocumentTab: { tabProperties: { title } } }],
+  });
+  return replies[0].addDocumentTab.tabProperties.tabId;
 }

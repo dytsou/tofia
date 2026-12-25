@@ -1,6 +1,6 @@
 /**
  * Ported from backend/src/services/gemini.ts (evaluateEssay).
- * Keep in sync when changing server prompts.
+ * Keep in sync when changing server prompts. Only this version asks for a polished version.
  */
 
 const EMAIL_RUBRIC = `
@@ -48,10 +48,17 @@ Identify edits and improvement opportunities by these exact categories only:
 
 For each error or improvement, quote a short exact text span from the essay in "incorrect" when possible. For missing content, use the closest related text span or "Missing content".
 The score must be one of: 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5.
+Also write a polished version of the whole response, as the student would write it at the top score:
+- Keep the student's own ideas, position, and facts. Develop thin points and cover any required point that is missing.
+- Fix every problem you list, and use natural, elegant, precise English with varied sentences.
+- Keep it realistic for the time limit: about ${taskType === "Email" ? "120 to 160" : "130 to 180"} words, in paragraphs separated by blank lines.
+- If there is nothing to build on, write a model response to the task.
+
 Return the result in strict JSON format as follows:
 {
   "score": number,
   "feedback": "overall feedback string explaining the score with reference to the rubric",
+  "polished": "the polished version, as plain text",
   "errors": [
     {
       "type": "Grammar and Spelling" | "Elaboration" | "Tone and Social Conventions" | "Adherence to Task" | "Idiomatic Word Choice" | "Relevance to Discussion",

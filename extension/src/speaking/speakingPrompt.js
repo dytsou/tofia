@@ -1,6 +1,6 @@
 /**
  * Ported from backend/src/services/gemini.ts (transcribeSpeakingAudio / evaluateSpeakingResponse).
- * Keep in sync when changing server prompts.
+ * Keep in sync when changing server prompts. Only this version asks for a polished version.
  */
 
 import { SPEAKING_ERROR_TYPES } from "../scoring/score.js";
@@ -20,11 +20,17 @@ Score rules:
 Focus your error analysis on these exact categories only:
 ${SPEAKING_ERROR_TYPES.map((t) => `- "${t}"`).join("\n")}
 
+Also write a polished version of the answer, as the student would say it at the top score:
+- Keep the student's own ideas, position, and facts, and fix every problem you list.
+- Use natural spoken English that fits in 45 seconds, about 90 to 120 words.
+- If there is nothing to build on, write a model answer to the question.
+
 Return strict JSON only:
 {
   "transcript": "...",
   "score": number,
   "feedback": "overall feedback string explaining the score",
+  "polished": "the polished version, as plain text",
   "errors": [
     {
       "type": "one of the categories above",

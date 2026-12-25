@@ -2,7 +2,7 @@ import { describeFailure } from "../shared/authorized.js";
 import { parseJsonObject } from "./jsonExtract.js";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
-export const GEMINI_TIMEOUT_MS = 60_000;
+export const GEMINI_TIMEOUT_MS = 90_000;
 const OVERLOAD_RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
 
 /** @typedef {{ key: string, model: string, fetch: typeof fetch }} GeminiConfig */

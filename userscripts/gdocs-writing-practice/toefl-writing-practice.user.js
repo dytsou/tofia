@@ -29,6 +29,7 @@
     }
     throw new Error(`Unknown question type: ${type}`);
   }
+  var localTime = () => (/* @__PURE__ */ new Date()).toLocaleString("sv-SE");
   var formatClock = (seconds) => [seconds / 60, seconds % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
   function softDecrement(prev) {
     return prev > 0 ? prev - 1 : 0;
@@ -276,7 +277,7 @@
   // ../../extension/src/saving/sessionBlock.js
   var SESSION_HEADER = "=== TOEFL Writing Session ===";
   function formatPromptBlock(session) {
-    const ts = session.timestamp ?? (/* @__PURE__ */ new Date()).toISOString();
+    const ts = session.timestamp ?? localTime();
     return [
       SESSION_HEADER,
       `Type: ${session.type}`,
@@ -291,7 +292,7 @@
   }
   function formatScoreBlock(result) {
     const heading = result.attempt > 1 ? `## Essay (attempt ${result.attempt})` : "## Essay";
-    const time = `Time: ${result.timestamp ?? (/* @__PURE__ */ new Date()).toISOString()}`;
+    const time = `Time: ${result.timestamp ?? localTime()}`;
     const lines = ["", heading, time, "", result.essay ?? "", ""];
     if (result.gradingFailed) {
       lines.push("## GRADING FAILED", result.gradingFailedReason || "Evaluation failed.", "");
@@ -303,7 +304,7 @@
   function formatSpeakingBlock(session) {
     const lines = [
       "=== TOEFL Speaking Session ===",
-      `Time: ${session.timestamp ?? (/* @__PURE__ */ new Date()).toISOString()}`,
+      `Time: ${session.timestamp ?? localTime()}`,
       `Title: ${session.title}`,
       "",
       session.introduction,
@@ -321,9 +322,10 @@
     }
     return lines.join("\n");
   }
-  function evaluationLines({ score, feedback, errors }) {
-    const lines = ["## Score", String(score ?? ""), ""];
-    lines.push("## Feedback", feedback ?? "", "", "## Errors");
+  function evaluationLines({ score, feedback, polished, errors }) {
+    const lines = ["## Score", String(score ?? ""), "", "## Feedback", feedback ?? "", ""];
+    if (polished) lines.push("## Polished version", polished, "");
+    lines.push("## Errors");
     if (!errors?.length) {
       lines.push("(none)");
     } else {
@@ -367,7 +369,7 @@
 
   // ../../extension/src/gemini/geminiClient.js
   var DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
-  var GEMINI_TIMEOUT_MS = 6e4;
+  var GEMINI_TIMEOUT_MS = 9e4;
   var OVERLOAD_RETRY_DELAYS_MS = [2e3, 5e3, 1e4];
   var modelUrl = (model) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`;
   async function checkGemini({ key, model, fetch }) {
@@ -561,8 +563,12 @@ RULES:
   async function startSession({ platform, store, save }, type, getQuestion) {
     store.dispatch("GENERATE_START");
     try {
-      const doc = await platform.getDoc();
-      store.dispatch("GENERATE_OK", { ...await getQuestion(), type, doc });
+      let doc = await platform.getDoc();
+      const question = await getQuestion();
+      if (platform.openPracticeTab) {
+        doc = await platform.openPracticeTab(doc, `${localTime()} ${type}: ${question.title}`);
+      }
+      store.dispatch("GENERATE_OK", { ...question, type, doc });
     } catch (e) {
       store.dispatch("FAIL", errorMessage(e));
       return;
@@ -578,12 +584,54 @@ RULES:
   );
   var startCustom = (ctx, type, text) => startSession(ctx, type, async () => parseCustomQuestion(type, text));
 
+  // ../../extension/src/screens/screen.js
+  function currentScreen(state) {
+    if (!state.prompt) return "home";
+    if (state.phase === "ready") return "directions";
+    if (state.type !== "Speaking") return state.phase === "scored" ? "results" : "writing";
+    if (state.phase === "recording") return "interview";
+    const answered = state.recordings.length > 0 || state.results.length > 0;
+    return answered || isBusy(state) ? "results" : "directions";
+  }
+
+  // ../../extension/src/saving/docPanel.js
+  var SCREENS_WITH_DOC = /* @__PURE__ */ new Set(["home", "results"]);
+  function docPanel() {
+    const frame = h("iframe", { title: "Practice Doc" });
+    const element = h("aside", { className: "doc", hidden: true }, frame);
+    let wanted = true;
+    let available = false;
+    const toggle = h("button", { type: "button" });
+    const refresh = () => {
+      toggle.hidden = !available;
+      toggle.textContent = wanted ? "Hide Doc" : "Show Doc";
+      element.hidden = !available || !wanted;
+    };
+    toggle.addEventListener("click", () => {
+      wanted = !wanted;
+      refresh();
+    });
+    return {
+      element,
+      toggle,
+      update(state) {
+        const url = state.doc?.url;
+        available = Boolean(url) && SCREENS_WITH_DOC.has(currentScreen(state));
+        if (available && frame.dataset.url !== url) {
+          frame.dataset.url = url;
+          frame.src = url;
+        }
+        refresh();
+      }
+    };
+  }
+
   // ../../extension/src/saving/footer.js
   function saveState({ pending, saveError }) {
     if (saveError) return "Not saved yet";
     return pending.length ? "Saving…" : "";
   }
-  function footer({ onSettings, onClose }) {
+  function footer(docToggle, { onSettings, onClose }) {
     const doc = h("a", { target: "_blank", rel: "noopener" });
     const saving = h("strong");
     const target = h("span", {}, "Saves to: ", doc, " ", saving);
@@ -592,6 +640,7 @@ RULES:
       {},
       target,
       h("small", {}, "Unofficial practice tool, not affiliated with ETS"),
+      docToggle,
       h("button", { type: "button", onClick: onSettings }, "Settings")
     );
     const close = h("button", { type: "button", onClick: onClose });
@@ -890,7 +939,7 @@ RULES:
       h("p", { className: "muted" }, explanation)
     );
   }
-  function resultCard({ label, score, feedback, errors, transcript }) {
+  function resultCard({ label, score, feedback, polished, errors, transcript }) {
     const card = h(
       "article",
       { className: "card stack" },
@@ -899,6 +948,10 @@ RULES:
     );
     if (transcript) {
       card.append(h("details", {}, h("summary", {}, "Transcript"), h("p", {}, transcript)));
+    }
+    if (polished) {
+      const text = h("p", { className: "polished" }, polished);
+      card.append(h("details", { open: true }, h("summary", {}, "Polished version"), text));
     }
     if (errors.length) {
       card.append(
@@ -973,16 +1026,6 @@ RULES:
         for (const part of parts) part.update(state);
       }
     };
-  }
-
-  // ../../extension/src/screens/screen.js
-  function currentScreen(state) {
-    if (!state.prompt) return "home";
-    if (state.phase === "ready") return "directions";
-    if (state.type !== "Speaking") return state.phase === "scored" ? "results" : "writing";
-    if (state.phase === "recording") return "interview";
-    const answered = state.recordings.length > 0 || state.results.length > 0;
-    return answered || isBusy(state) ? "results" : "directions";
   }
 
   // ../../extension/src/shared/hideable.js
@@ -1270,6 +1313,7 @@ RULES:
     return {
       score: normalizeScore(parsed.score),
       feedback: String(parsed.feedback ?? ""),
+      polished: String(parsed.polished ?? "").trim(),
       errors: normalizeErrors(parsed.errors, normalizeType)
     };
   }
@@ -1289,11 +1333,17 @@ Score rules:
 Focus your error analysis on these exact categories only:
 ${SPEAKING_ERROR_TYPES.map((t) => `- "${t}"`).join("\n")}
 
+Also write a polished version of the answer, as the student would say it at the top score:
+- Keep the student's own ideas, position, and facts, and fix every problem you list.
+- Use natural spoken English that fits in 45 seconds, about 90 to 120 words.
+- If there is nothing to build on, write a model answer to the question.
+
 Return strict JSON only:
 {
   "transcript": "...",
   "score": number,
   "feedback": "overall feedback string explaining the score",
+  "polished": "the polished version, as plain text",
   "errors": [
     {
       "type": "one of the categories above",
@@ -1430,8 +1480,7 @@ Question: ${question}` },
   }
   async function driveLink({ platform, store }, { number, driveUrl }, audio) {
     if (driveUrl || !await savesToDrive(platform)) return driveUrl;
-    const time = (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ");
-    const name = `TOEFL Speaking ${time} - ${store.state.title} - Question ${number}`;
+    const name = `TOEFL Speaking ${localTime()} - ${store.state.title} - Question ${number}`;
     const uploaded = await uploadRecording(platform, name, audio);
     store.dispatch("UPLOADED", { number, driveUrl: uploaded });
     return uploaded;
@@ -1516,10 +1565,17 @@ Identify edits and improvement opportunities by these exact categories only:
 
 For each error or improvement, quote a short exact text span from the essay in "incorrect" when possible. For missing content, use the closest related text span or "Missing content".
 The score must be one of: 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5.
+Also write a polished version of the whole response, as the student would write it at the top score:
+- Keep the student's own ideas, position, and facts. Develop thin points and cover any required point that is missing.
+- Fix every problem you list, and use natural, elegant, precise English with varied sentences.
+- Keep it realistic for the time limit: about ${taskType === "Email" ? "120 to 160" : "130 to 180"} words, in paragraphs separated by blank lines.
+- If there is nothing to build on, write a model response to the task.
+
 Return the result in strict JSON format as follows:
 {
   "score": number,
   "feedback": "overall feedback string explaining the score with reference to the rubric",
+  "polished": "the polished version, as plain text",
   "errors": [
     {
       "type": "Grammar and Spelling" | "Elaboration" | "Tone and Social Conventions" | "Adherence to Task" | "Idiomatic Word Choice" | "Relevance to Discussion",
@@ -1664,6 +1720,13 @@ details[open] > summary { margin-block-end: 0.5rem; }
 progress, audio { inline-size: 100%; }
 
 .screens { display: grid; min-block-size: 0; }
+.screens:has(> .doc:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.doc { min-block-size: 0; border-inline-start: 1px solid var(--border); }
+.doc iframe { display: block; inline-size: 100%; block-size: 100%; border: 0; }
+@media (max-width: 64rem) {
+  .screens:has(> .doc:not([hidden])) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .doc { border-inline-start: 0; border-block-start: 1px solid var(--border); }
+}
 .screen { display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; }
 .topbar {
   display: flex;
@@ -1712,6 +1775,7 @@ legend { padding: 0; margin-block-end: 0.75rem; font-size: 1.375rem; font-weight
 /* Keeps its space, so the picture does not jump when the answer starts. */
 .recording.off { visibility: hidden; }
 
+.polished { white-space: pre-wrap; }
 .card { padding: 1rem; border-radius: 0.25rem; background: var(--raised); }
 del { color: var(--danger); }
 ins { text-decoration: none; font-weight: 700; }
@@ -1786,10 +1850,13 @@ ${interviewerStyles}`;
     const ctx = { platform, store, save: createSaver(store, platform), confirmDiscard: discard.ask };
     const screens = createScreens(ctx, settings.open);
     const messages = notices({ onRetrySave: ctx.save, onCopyUnsaved: () => copyUnsaved(store) });
-    const bottom = footer({ onSettings: settings.open, onClose });
-    const area = h("div", { className: "screens" }, ...Object.values(screens).map((s2) => s2.element));
+    const doc = docPanel();
+    const bottom = footer(doc.toggle, { onSettings: settings.open, onClose });
+    const views = Object.values(screens).map((s2) => s2.element);
+    const area = h("div", { className: "screens" }, ...views, doc.element);
     attachShadow(host, area, messages.element, bottom.element, discard.element, settings.element);
     store.subscribe(screenSwitcher(screens));
+    store.subscribe(doc.update);
     store.subscribe(messages.update);
     store.subscribe(bottom.update);
     setInterval(() => {

@@ -1,6 +1,7 @@
 import { driveOption } from "../drive/driveOption.js";
 import { discardDialog } from "../question/discardDialog.js";
 import { startCustom, startGenerated } from "../question/startSession.js";
+import { docPanel } from "../saving/docPanel.js";
 import { footer } from "../saving/footer.js";
 import { createSaver } from "../saving/saver.js";
 import { directionsScreen } from "../screens/directionsScreen.js";
@@ -90,11 +91,14 @@ export async function mountApp(host, platform, onClose) {
   const ctx = { platform, store, save: createSaver(store, platform), confirmDiscard: discard.ask };
   const screens = createScreens(ctx, settings.open);
   const messages = notices({ onRetrySave: ctx.save, onCopyUnsaved: () => copyUnsaved(store) });
-  const bottom = footer({ onSettings: settings.open, onClose });
+  const doc = docPanel();
+  const bottom = footer(doc.toggle, { onSettings: settings.open, onClose });
 
-  const area = h("div", { className: "screens" }, ...Object.values(screens).map((s) => s.element));
+  const views = Object.values(screens).map((s) => s.element);
+  const area = h("div", { className: "screens" }, ...views, doc.element);
   attachShadow(host, area, messages.element, bottom.element, discard.element, settings.element);
   store.subscribe(screenSwitcher(screens));
+  store.subscribe(doc.update);
   store.subscribe(messages.update);
   store.subscribe(bottom.update);
   setInterval(() => {

@@ -38,7 +38,7 @@
 extension/
   icons/       標誌：logo.svg 是原始檔，其餘 PNG 由它輸出（16px 省略鉛筆上的稜線）
   pages/       練習分頁
-  platform/    Chrome 專用：Google 授權、練習文件、Docs API 寫入
+  platform/    Chrome 專用：Google 授權、練習文件與分頁、Docs API 寫入
   src/
     app/       組裝與切換畫面、狀態、樣式、通知
     screens/   首頁、作答說明、寫作、面試、成績五個畫面
@@ -46,7 +46,7 @@ extension/
     writing/   編輯器與評分
     speaking/  動畫面試官、錄音與評分
     scoring/   分數與錯誤分類、成績卡片
-    saving/    文件內容格式、待存佇列、存檔狀態
+    saving/    文件內容格式、待存佇列、存檔狀態、嵌入的文件
     settings/  API key 與模型設定
     gemini/    Gemini API 呼叫
     drive/     錄音上傳與選項

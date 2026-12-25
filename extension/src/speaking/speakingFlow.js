@@ -3,7 +3,7 @@ import { uploadRecording } from "../drive/uploadRecording.js";
 import { evaluateSpeaking } from "./evaluateSpeaking.js";
 import { hasUngradedRecordings } from "../app/practiceState.js";
 import { formatSpeakingBlock } from "../saving/sessionBlock.js";
-import { TIMER_SECONDS } from "../shared/timers.js";
+import { localTime, TIMER_SECONDS } from "../shared/timers.js";
 import { blobToInlineData, recordAnswer, speak } from "./audio.js";
 import { geminiConfig } from "../settings/settings.js";
 import { errorMessage } from "../app/store.js";
@@ -66,8 +66,7 @@ export async function runInterview(ctx) {
 /** Uploads once per recording: a later grading retry reuses the link. */
 async function driveLink({ platform, store }, { number, driveUrl }, audio) {
   if (driveUrl || !(await savesToDrive(platform))) return driveUrl;
-  const time = new Date().toISOString().slice(0, 16).replace("T", " ");
-  const name = `TOEFL Speaking ${time} - ${store.state.title} - Question ${number}`;
+  const name = `TOEFL Speaking ${localTime()} - ${store.state.title} - Question ${number}`;
   const uploaded = await uploadRecording(platform, name, audio);
   store.dispatch("UPLOADED", { number, driveUrl: uploaded });
   return uploaded;

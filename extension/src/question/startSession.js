@@ -1,6 +1,7 @@
 import { errorMessage } from "../app/store.js";
 import { formatPromptBlock } from "../saving/sessionBlock.js";
 import { geminiConfig } from "../settings/settings.js";
+import { localTime } from "../shared/timers.js";
 import { parseCustomQuestion } from "./customQuestion.js";
 import { generateQuestion } from "./generateQuestion.js";
 
@@ -11,8 +12,12 @@ async function startSession({ platform, store, save }, type, getQuestion) {
   store.dispatch("GENERATE_START");
   try {
     // Before the question, so a sign-in or setup problem shows up before the practice.
-    const doc = await platform.getDoc();
-    store.dispatch("GENERATE_OK", { ...(await getQuestion()), type, doc });
+    let doc = await platform.getDoc();
+    const question = await getQuestion();
+    if (platform.openPracticeTab) {
+      doc = await platform.openPracticeTab(doc, `${localTime()} ${type}: ${question.title}`);
+    }
+    store.dispatch("GENERATE_OK", { ...question, type, doc });
   } catch (e) {
     store.dispatch("FAIL", errorMessage(e));
     return;

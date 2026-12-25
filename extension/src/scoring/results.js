@@ -10,7 +10,7 @@ function errorItem({ type, incorrect, suggestion, explanation }) {
   );
 }
 
-function resultCard({ label, score, feedback, errors, transcript }) {
+function resultCard({ label, score, feedback, polished, errors, transcript }) {
   const card = h(
     "article",
     { className: "card stack" },
@@ -19,6 +19,10 @@ function resultCard({ label, score, feedback, errors, transcript }) {
   );
   if (transcript) {
     card.append(h("details", {}, h("summary", {}, "Transcript"), h("p", {}, transcript)));
+  }
+  if (polished) {
+    const text = h("p", { className: "polished" }, polished);
+    card.append(h("details", { open: true }, h("summary", {}, "Polished version"), text));
   }
   if (errors.length) {
     card.append(
