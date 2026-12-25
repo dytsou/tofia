@@ -8,7 +8,7 @@
 
 ## 安裝
 
-需要 Google Chrome，並在 Chrome 登入 Google 帳號。
+需要 Google Chrome，或 Edge、Brave 等以 Chromium 為基礎的瀏覽器，以及一個 Google 帳號。
 
 1. 下載 [tofia-extension.zip](https://github.com/dytsou/tofia/releases/latest/download/tofia-extension.zip) 並解壓縮。
 2. 在 Chrome 網址列輸入 `chrome://extensions`，打開右上角的**開發人員模式**。

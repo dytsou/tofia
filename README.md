@@ -25,7 +25,7 @@
 | 適合 | 大多數人 | 想把結果存進自己原有的文件 |
 | 結果存到 | 自動建立的練習文件 | 目前開啟的 Google 文件 |
 | 把錄音存到 Google Drive | 可以 | 不支援 |
-| 需要 | Chrome 與 Google 帳號 | Tampermonkey 或 Violentmonkey |
+| 需要 | Chrome、Edge 或 Brave，以及 Google 帳號 | Tampermonkey 或 Violentmonkey |
 | 安裝說明 | **[安裝擴充功能](extension/README.md)** | **[安裝 userscript](userscripts/gdocs-writing-practice/README.md)** |
 
 兩種版本都需要一組自己的 [Gemini API key](https://aistudio.google.com/apikey)，可以免費申請，貼上一次就好。
