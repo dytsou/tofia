@@ -35,3 +35,6 @@ venv/
 **/venv/
 # Cloudflare
 .wrangler
+
+# Extension release package
+/extension/release

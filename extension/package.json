@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc",
-    "test": "node --import tsx --test \"**/*.test.ts\""
+    "test": "node --import tsx --test \"**/*.test.ts\"",
+    "package": "pnpm run build && rm -rf release && mkdir -p release && cp -R dist release/tofia-extension && echo Created extension/release/tofia-extension"
   },
   "dependencies": {
     "three": "^0.188.0"
