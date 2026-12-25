@@ -16,11 +16,15 @@ const callDocs = (path, body) =>
 
 const flattenTabs = (tabs = []) => tabs.flatMap((tab) => [tab, ...flattenTabs(tab.childTabs)]);
 
+async function readTabs(docId) {
+  const query = new URLSearchParams({ includeTabsContent: "true", fields: DOC_FIELDS });
+  const { revisionId, tabs } = await callDocs(`${docId}?${query}`);
+  return { revisionId, all: flattenTabs(tabs) };
+}
+
 /** Where the text of the tab ends right now, as links need exact positions. */
 async function readEnd({ id, tabId }) {
-  const query = new URLSearchParams({ includeTabsContent: "true", fields: DOC_FIELDS });
-  const { revisionId, tabs } = await callDocs(`${id}?${query}`);
-  const all = flattenTabs(tabs);
+  const { revisionId, all } = await readTabs(id);
   const tab = tabId ? all.find((t) => t.tabProperties.tabId === tabId) : all[0];
   if (!tab) throw new Error("The tab of this practice was deleted.");
   return { revisionId, index: tab.documentTab.body.content.at(-1).endIndex - 1 };
@@ -79,4 +83,25 @@ export async function addTab(docId, title) {
     requests: [{ addDocumentTab: { tabProperties: { title } } }],
   });
   return replies[0].addDocumentTab.tabProperties.tabId;
+}
+
+/**
+ * Delete the tab of a practice. A tab or Doc that is already gone counts as deleted.
+ * @param {DocTarget} doc
+ */
+export async function deleteTab({ id, tabId }) {
+  let tabs;
+  try {
+    tabs = (await readTabs(id)).all;
+  } catch (e) {
+    if (e.status === 404) return;
+    throw e;
+  }
+  const tab = tabs.find((t) => t.tabProperties.tabId === tabId);
+  if (!tab) return;
+  if (tab.childTabs?.length) {
+    // Google would delete them too.
+    throw new Error("Its tab in Google Docs has other tabs inside. Move them out, then try again.");
+  }
+  await callDocs(`${id}:batchUpdate`, { requests: [{ deleteTab: { tabId } }] });
 }

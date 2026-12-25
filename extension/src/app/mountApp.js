@@ -1,6 +1,6 @@
 import { driveOption } from "../drive/driveOption.js";
-import { readHistory, removeQuestion } from "../history/history.js";
-import { practiceAgain, viewRecords } from "../history/openRecord.js";
+import { readHistory } from "../history/history.js";
+import { deleteRecord, practiceAgain, viewRecords } from "../history/openRecord.js";
 import { questionList } from "../history/questionList.js";
 import { startCustom, startGenerated } from "../question/startSession.js";
 import { docPanel } from "../saving/docPanel.js";
@@ -35,14 +35,12 @@ async function copyUnsaved(store) {
 
 /** @param {import("./store.js").AppContext} ctx */
 function createQuestionList(ctx, confirmDelete) {
-  const { platform, store } = ctx;
+  const { platform } = ctx;
   return questionList(() => readHistory(platform), {
     onPractice: (record) => practiceAgain(ctx, record),
     onView: (record) => viewRecords(ctx, record),
-    async onDelete({ id, title }) {
-      if (!(await confirmDelete())) return;
-      await removeQuestion(platform, id);
-      store.dispatch("SET_STATUS", `Deleted “${title}”.`);
+    async onDelete(record) {
+      if (await confirmDelete()) await deleteRecord(ctx, record);
     },
   });
 }
@@ -110,7 +108,9 @@ export async function mountApp(host, platform, onClose) {
   });
   const remove = confirmDialog({
     title: "Delete this question and its records?",
-    text: "They disappear from Tofia. What is already in Google Docs stays there.",
+    text: platform.deletePracticeTab
+      ? "Its tab in Google Docs is deleted too, with everything in it. Recordings in Google Drive stay."
+      : "They disappear from Tofia. What is already in Google Docs stays there.",
     confirm: "Delete",
   });
   const settings = settingsDialog(platform);

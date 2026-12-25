@@ -1,4 +1,4 @@
-import { appendToDoc } from "./docsApi.js";
+import { appendToDoc, deleteTab } from "./docsApi.js";
 import { getFolderId } from "./driveFiles.js";
 import { googleAuth } from "./googleAuth.js";
 import { getPracticeDoc, openPracticeTab } from "./practiceDoc.js";
@@ -11,6 +11,7 @@ export const extensionPlatform = {
   fetch: (...args) => fetch(...args),
   getDoc: getPracticeDoc,
   openPracticeTab,
+  deletePracticeTab: deleteTab,
   appendToDoc,
   drive: { ...googleAuth, getFolderId },
 };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
-import { appendToDoc } from "./docsApi.js";
+import { appendToDoc, deleteTab } from "./docsApi.js";
 import { getPracticeDoc, openPracticeTab } from "./practiceDoc.js";
 
 let session;
@@ -168,5 +168,38 @@ describe("appendToDoc", () => {
   it("explains a deleted Doc", async () => {
     mockFetch(() => Response.json({ error: { message: "Not found" } }, { status: 404 }));
     await assert.rejects(appendToDoc(doc, "x"), /404: Not found\. The practice Doc was deleted/);
+  });
+});
+
+describe("deleteTab", () => {
+  const doc = { id: "d1", name: "Log", tabId: "t.1" };
+  const tab = (tabId, childTabs) => ({ tabProperties: { tabId }, childTabs });
+  const mockTabs = (tabs) =>
+    mockFetch((_url, { method }) => Response.json(method === "GET" ? { tabs } : {}));
+
+  it("deletes only the tab of the practice, also when nested", async () => {
+    const fetchMock = mockTabs([tab("t.0", [tab("t.1")])]);
+    await deleteTab(doc);
+    assert.deepEqual(sentBody(fetchMock, 1), { requests: [{ deleteTab: { tabId: "t.1" } }] });
+  });
+
+  it("refuses when other tabs are inside, as Google would delete them too", async () => {
+    const fetchMock = mockTabs([tab("t.1", [tab("t.2")])]);
+    await assert.rejects(deleteTab(doc), /other tabs inside/);
+    assert.equal(fetchMock.mock.callCount(), 1);
+  });
+
+  it("accepts a tab or a Doc that is already gone, but no other failure", async () => {
+    const gone = mockTabs([tab("t.0")]);
+    await deleteTab(doc);
+    assert.equal(gone.mock.callCount(), 1);
+    const fail = (status) => {
+      mock.restoreAll();
+      mockFetch(() => Response.json({ error: { message: "no" } }, { status }));
+    };
+    fail(404);
+    await deleteTab(doc);
+    fail(403);
+    await assert.rejects(deleteTab(doc), /403/);
   });
 });

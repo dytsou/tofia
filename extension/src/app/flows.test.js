@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createSaver } from "../saving/saver.js";
 import { createStore } from "./store.js";
-import { readHistory, removeQuestion } from "../history/history.js";
-import { practiceAgain, viewRecords } from "../history/openRecord.js";
+import { readHistory } from "../history/history.js";
+import { deleteRecord, practiceAgain, viewRecords } from "../history/openRecord.js";
 import { startCustom } from "../question/startSession.js";
 import { scoreEssay } from "../writing/scoreEssay.js";
 
@@ -118,7 +118,25 @@ describe("history", () => {
     assert.equal(store.state.results.length, 2);
     assert.equal(store.state.essay, "Two");
 
-    await removeQuestion(platform, again.id);
+    await deleteRecord(ctx, again);
     assert.deepEqual((await readHistory(platform)).map((r) => r.id), [second.id]);
+  });
+
+  it("keeps a question whose Doc tab could not be deleted", async () => {
+    const { ctx, store, platform } = await setup();
+    await startCustom(ctx, "Email", "Question");
+    const [record] = await readHistory(platform);
+    platform.deletePracticeTab = async () => {
+      throw new Error("offline");
+    };
+    await deleteRecord(ctx, record);
+    assert.match(store.state.error, /was not deleted\. offline/);
+    assert.equal((await readHistory(platform)).length, 1);
+    const deleted = [];
+    platform.deletePracticeTab = async (target) => deleted.push(target);
+    await deleteRecord(ctx, record);
+    assert.deepEqual(deleted, [record.doc]);
+    assert.equal(store.state.error, "");
+    assert.deepEqual(await readHistory(platform), []);
   });
 });

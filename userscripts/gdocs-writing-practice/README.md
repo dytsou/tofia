@@ -12,7 +12,7 @@
 2. 開啟 [`toefl-writing-practice.user.js`](https://raw.githubusercontent.com/dytsou/tofia/main/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js) 並按安裝。它在管理器中的名稱是「TOEFL Writing Practice (Google Docs)」。
 3. 開啟 Google Doc，按右上角的 **Tofia** 開啟全螢幕練習，在右下角的 **Settings** 貼上 [Gemini API key](https://aistudio.google.com/apikey)。
 
-操作方式見[擴充功能的說明](../../extension/README.md#使用方式)。按右下角的按鈕可回到文件，Writing 的計時會暫停，回來後繼續；面試進行中要先按 **Stop interview** 才能離開。每份文件各有自己的練習進度，題庫（**Your questions**）則是所有文件共用；重新練習時，結果會存進目前開啟的文件。
+操作方式見[擴充功能的說明](../../extension/README.md#使用方式)。按右下角的按鈕可回到文件，Writing 的計時會暫停，回來後繼續；面試進行中要先按 **Stop interview** 才能離開。每份文件各有自己的練習進度，題庫（**Your questions**）則是所有文件共用；重新練習時，結果會存進目前開啟的文件。刪除題目只會從題庫移除，文件裡的內容要自己刪。
 
 ## 限制
 

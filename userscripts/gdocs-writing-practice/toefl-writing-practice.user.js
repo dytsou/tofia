@@ -99,7 +99,7 @@
       pending: s2.pending,
       saveError: s2.saveError
     }),
-    SET_STATUS: (s2, status) => ({ ...s2, status }),
+    SET_STATUS: (s2, status) => ({ ...s2, status, error: "" }),
     GENERATE_START: (s2) => ({
       ...s2,
       phase: "generating",
@@ -271,6 +271,16 @@
   var withDoc = async (platform, record) => platform.openPracticeTab ? record : { ...record, doc: await platform.getDoc() };
   var practiceAgain = async ({ platform, store }, record) => store.dispatch("OPEN_QUESTION", await withDoc(platform, record));
   var viewRecords = async ({ platform, store }, record) => store.dispatch("OPEN_RECORDS", await withDoc(platform, record));
+  async function deleteRecord({ platform, store }, { id, title, doc }) {
+    store.dispatch("SET_STATUS", `Deleting “${title}”…`);
+    try {
+      await platform.deletePracticeTab?.(doc);
+      await removeQuestion(platform, id);
+      store.dispatch("SET_STATUS", `Deleted “${title}”.`);
+    } catch (e) {
+      store.dispatch("FAIL", `“${title}” was not deleted. ${errorMessage(e)}`);
+    }
+  }
 
   // ../../extension/src/question/tasks.js
   var TASKS = {
@@ -1928,14 +1938,12 @@ ${interviewerStyles}`;
     }
   }
   function createQuestionList(ctx, confirmDelete) {
-    const { platform, store } = ctx;
+    const { platform } = ctx;
     return questionList(() => readHistory(platform), {
       onPractice: (record) => practiceAgain(ctx, record),
       onView: (record) => viewRecords(ctx, record),
-      async onDelete({ id, title }) {
-        if (!await confirmDelete()) return;
-        await removeQuestion(platform, id);
-        store.dispatch("SET_STATUS", `Deleted “${title}”.`);
+      async onDelete(record) {
+        if (await confirmDelete()) await deleteRecord(ctx, record);
       }
     });
   }
@@ -1990,7 +1998,7 @@ ${interviewerStyles}`;
     });
     const remove = confirmDialog({
       title: "Delete this question and its records?",
-      text: "They disappear from Tofia. What is already in Google Docs stays there.",
+      text: platform.deletePracticeTab ? "Its tab in Google Docs is deleted too, with everything in it. Recordings in Google Drive stay." : "They disappear from Tofia. What is already in Google Docs stays there.",
       confirm: "Delete"
     });
     const settings = settingsDialog(platform);

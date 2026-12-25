@@ -110,7 +110,7 @@ const handlers = {
     pending: s.pending,
     saveError: s.saveError,
   }),
-  SET_STATUS: (s, status) => ({ ...s, status }),
+  SET_STATUS: (s, status) => ({ ...s, status, error: "" }),
   GENERATE_START: (s) => ({
     ...s,
     phase: "generating",
