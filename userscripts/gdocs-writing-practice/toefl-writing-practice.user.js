@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TOEFL Writing Practice (Google Docs)
 // @namespace    https://github.com/dytsou/toefl_assistant
-// @version      1.6.0
+// @version      1.7.0
 // @description  Tofia: practice TOEFL Speaking and Writing in a test-like interface, score with Gemini, save to the Doc
 // @author       dytsou
 // @match        https://docs.google.com/document/*

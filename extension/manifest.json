@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Tofia: Speaking & Writing Practice",
   "short_name": "Tofia",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Practice TOEFL Speaking and Writing in a test-like interface, graded by Gemini and saved to your own Google Doc.",
   "icons": {
     "16": "icons/icon-16.png",
