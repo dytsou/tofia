@@ -303,10 +303,14 @@ export async function evaluateEssay(
     0: Unscorable. Blank, rejects topic, not English, copied from prompt, unrelated, or arbitrary keystrokes.
   `;
 
+  const emailHeaderNote =
+    "The test itself fills in the recipient and the subject line; the student only writes the body. Do not grade them: a response without a subject or recipient line is complete. Never lower the score for this, and never mention it in the feedback or the errors.";
+
   const systemPrompt = `
     You are an expert TOEFL writing grader. Evaluate the response based on the provided TOEFL ${taskType} task and its official-style rubric.
     Use the rubric below and provide a score from 0 to 5 in 0.5-point increments only.
     ${taskType === "Email" ? emailRubric : academicRubric}
+    ${taskType === "Email" ? emailHeaderNote : ""}
 
     Identify edits and improvement opportunities by these exact categories only:
     - "Grammar and Spelling": grammar, spelling, punctuation, word form, agreement, tense, sentence mechanics.
