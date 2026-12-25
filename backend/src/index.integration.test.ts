@@ -16,6 +16,11 @@ vi.mock("./services/gemini.js", () => ({
     feedback: "Good work",
     errors: [],
   }),
+  evaluateSpeakingResponse: vi.fn(),
+  generateSpeakingQuestion: vi.fn(),
+  getGeminiModelConfig: vi.fn(),
+  resolveGeminiModel: vi.fn().mockReturnValue("gemini-2.0-flash"),
+  transcribeSpeakingAudio: vi.fn(),
 }));
 
 process.env.DATABASE_URL = `file:${testDbPath}`;
@@ -33,7 +38,7 @@ beforeAll(async () => {
     fs.unlinkSync(testDbPath);
   }
 
-  execSync("npx prisma db push --skip-generate", {
+  execSync("pnpm exec prisma db push --skip-generate", {
     cwd: path.join(backendRoot, ".."),
     stdio: "pipe",
   });
@@ -112,6 +117,128 @@ describe("POST /api/submissions upsert", () => {
   });
 });
 
+const sampleTypingStats = {
+  netWpm: 30,
+  rawWpm: 32,
+  peakWpm: 35,
+  wallClockWpm: 28,
+  consistency: 3,
+  flowRatio: 0.8,
+  activeSeconds: 120,
+  totalSeconds: 150,
+  pauseCount: 1,
+  burstCount: 2,
+  keystrokeCount: 200,
+  backspaceCount: 5,
+  wordCount: 80,
+  timerRemainingSeconds: 300,
+  wpmTimeline: [{ t: 60, wpm: 30 }],
+  pauses: [{ start: 30, end: 35, durationMs: 5000 }],
+  bursts: [{ start: 0, end: 30, avgWpm: 32, wordCount: 20 }],
+  keyFrequency: { a: 10, Space: 5 },
+};
+
+describe("POST /api/submissions typing stats", () => {
+  it("persists typing stats when payload is valid", async () => {
+    const question = await prisma.question.create({
+      data: { type: "Email", title: "Typing", content: "Prompt" },
+    });
+
+    const res = await request(app)
+      .post("/api/submissions")
+      .set(authHeader)
+      .send({
+        questionId: question.id,
+        text: "essay with stats",
+        typingStats: sampleTypingStats,
+      });
+
+    expect(res.status).toBe(200);
+    const revision = res.body.submission.revisions[0];
+    expect(revision.typingStats).toBeTruthy();
+    expect(revision.typingStats.netWpm).toBe(30);
+  });
+
+  it("creates revision without typing stats when omitted", async () => {
+    const question = await prisma.question.create({
+      data: { type: "Email", title: "No stats", content: "Prompt" },
+    });
+
+    const res = await request(app)
+      .post("/api/submissions")
+      .set(authHeader)
+      .send({ questionId: question.id, text: "essay only" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.submission.revisions[0].typingStats).toBeNull();
+  });
+
+  it("rejects invalid typing stats payload", async () => {
+    const question = await prisma.question.create({
+      data: { type: "Email", title: "Bad stats", content: "Prompt" },
+    });
+
+    const res = await request(app)
+      .post("/api/submissions")
+      .set(authHeader)
+      .send({
+        questionId: question.id,
+        text: "essay",
+        typingStats: { netWpm: "bad" },
+      });
+
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("GET /api/typing-stats", () => {
+  it("returns rows with question metadata", async () => {
+    const question = await prisma.question.create({
+      data: { type: "Academic", title: "Aggregate", content: "Prompt" },
+    });
+
+    await request(app).post("/api/submissions").set(authHeader).send({
+      questionId: question.id,
+      text: "essay",
+      typingStats: sampleTypingStats,
+    });
+
+    const res = await request(app).get("/api/typing-stats").set(authHeader);
+
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBeGreaterThan(0);
+    expect(res.body[0]).toMatchObject({
+      netWpm: 30,
+      question: {
+        title: "Aggregate",
+        type: "Academic",
+      },
+    });
+    expect(res.body[0].createdAt).toBeDefined();
+  });
+});
+
+describe("GET /api/questions/:id/latest-submission typing stats", () => {
+  it("includes typingStats on revisions", async () => {
+    const question = await prisma.question.create({
+      data: { type: "Email", title: "Latest", content: "Prompt" },
+    });
+
+    await request(app).post("/api/submissions").set(authHeader).send({
+      questionId: question.id,
+      text: "essay",
+      typingStats: sampleTypingStats,
+    });
+
+    const res = await request(app)
+      .get(`/api/questions/${question.id}/latest-submission`)
+      .set(authHeader);
+
+    expect(res.status).toBe(200);
+    expect(res.body.revisions[0].typingStats.netWpm).toBe(30);
+  });
+});
+
 describe("DELETE /api/questions/:id cascade", () => {
   it("removes all related rows", async () => {
     const question = await prisma.question.create({
@@ -160,6 +287,90 @@ describe("DELETE /api/questions/:id cascade", () => {
         where: { revision: { submissionId: submission.id } },
       }),
     ).toBe(0);
+  });
+});
+
+describe("GET /api/writing-search", () => {
+  it("returns 401 without auth", async () => {
+    const res = await request(app).get("/api/writing-search?q=ab");
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 400 for invalid query", async () => {
+    const res = await request(app)
+      .get("/api/writing-search?q=a")
+      .set(authHeader);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 for query longer than 200 characters", async () => {
+    const res = await request(app)
+      .get(`/api/writing-search?q=${"x".repeat(201)}`)
+      .set(authHeader);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns empty results when no submissions match", async () => {
+    const res = await request(app)
+      .get("/api/writing-search?q=zzzz")
+      .set(authHeader);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ matches: [], total: 0, truncated: false });
+  });
+
+  it("returns matches across questions", async () => {
+    const q1 = await prisma.question.create({
+      data: { type: "Email", title: "Essay A", content: "Prompt" },
+    });
+    const q2 = await prisma.question.create({
+      data: { type: "Academic", title: "Essay B", content: "Prompt" },
+    });
+
+    await request(app)
+      .post("/api/submissions")
+      .set(authHeader)
+      .send({ questionId: q1.id, text: "The climate is warming quickly." });
+
+    await request(app)
+      .post("/api/submissions")
+      .set(authHeader)
+      .send({ questionId: q2.id, text: "No relevant words here." });
+
+    const res = await request(app)
+      .get("/api/writing-search?q=climate")
+      .set(authHeader);
+
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBeGreaterThanOrEqual(1);
+    expect(res.body.matches[0]).toMatchObject({
+      questionId: q1.id,
+      questionTitle: "Essay A",
+      revisionLabel: "LATEST",
+    });
+    expect(res.body.matches[0].snippet.toLowerCase()).toContain("climate");
+  });
+
+  it("truncates at 200 matches", async () => {
+    const question = await prisma.question.create({
+      data: { type: "Email", title: "Long essay", content: "Prompt" },
+    });
+
+    await request(app)
+      .post("/api/submissions")
+      .set(authHeader)
+      .send({ questionId: question.id, text: "aa ".repeat(250) });
+
+    const res = await request(app)
+      .get("/api/writing-search?q=aa")
+      .set(authHeader);
+
+    expect(res.status).toBe(200);
+    expect(res.body.matches).toHaveLength(200);
+    expect(res.body.truncated).toBe(true);
+    expect(res.body.total).toBeGreaterThanOrEqual(200);
   });
 });
 

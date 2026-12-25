@@ -1,0 +1,105 @@
+import { driveOption } from "../drive/driveOption.js";
+import { discardDialog } from "../question/discardDialog.js";
+import { startCustom, startGenerated } from "../question/startSession.js";
+import { footer } from "../saving/footer.js";
+import { createSaver } from "../saving/saver.js";
+import { directionsScreen } from "../screens/directionsScreen.js";
+import { homeScreen } from "../screens/homeScreen.js";
+import { interviewScreen } from "../screens/interviewScreen.js";
+import { resultsScreen } from "../screens/resultsScreen.js";
+import { currentScreen } from "../screens/screen.js";
+import { writingScreen } from "../screens/writingScreen.js";
+import { readSettings } from "../settings/settings.js";
+import { settingsDialog } from "../settings/settingsDialog.js";
+import { h } from "../shared/dom.js";
+import { gradeRecordings, runInterview, stopInterview } from "../speaking/speakingFlow.js";
+import { scoreEssay } from "../writing/scoreEssay.js";
+import { notices } from "./notices.js";
+import { hasUnfinishedWork } from "./practiceState.js";
+import { createStore, errorMessage } from "./store.js";
+import { styles } from "./styles.js";
+
+async function copyUnsaved(store) {
+  try {
+    const text = store.state.pending.map((p) => p.text).join("\n");
+    await navigator.clipboard.writeText(text);
+    store.dispatch("CLEAR_PENDING");
+  } catch (e) {
+    store.dispatch("SAVE_FAIL", `Copy failed: ${errorMessage(e)}`);
+  }
+}
+
+/** @param {import("./store.js").AppContext} ctx */
+function createScreens(ctx, openSettings) {
+  const { store, platform, confirmDiscard } = ctx;
+  const begin = () =>
+    store.state.type === "Speaking" ? runInterview(ctx) : store.dispatch("BEGIN");
+  const onLeave = async () => {
+    if (!hasUnfinishedWork(store.state) || (await confirmDiscard())) store.dispatch("LEAVE");
+  };
+  return {
+    home: homeScreen(store.state.type, {
+      async onGenerate(type) {
+        if ((await readSettings(platform)).key) await startGenerated(ctx, type);
+        else await openSettings();
+      },
+      onUseCustom: (type, text) => startCustom(ctx, type, text),
+    }),
+    directions: directionsScreen(driveOption(platform), { onBegin: begin, onLeave }),
+    writing: writingScreen({
+      onEssay: (text) => store.dispatch("SET_ESSAY", text),
+      onScore: () => scoreEssay(ctx),
+      onLeave,
+    }),
+    interview: interviewScreen({ onStop: stopInterview }),
+    results: resultsScreen({ onAgain: begin, onGrade: () => gradeRecordings(ctx), onLeave }),
+  };
+}
+
+/** Shows one screen at a time and moves focus to a new one, as after a page change. */
+function screenSwitcher(screens) {
+  let shown = "";
+  return (state) => {
+    const next = currentScreen(state);
+    screens[next].update(state);
+    if (next === shown) return;
+    for (const [name, { element }] of Object.entries(screens)) element.hidden = name !== next;
+    if (shown) screens[next].element.querySelector("#essay, h1").focus();
+    shown = next;
+  };
+}
+
+function attachShadow(host, ...children) {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(styles);
+  const root = host.attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [sheet];
+  root.append(...children);
+}
+
+/**
+ * Mount the whole practice UI in a shadow root on `host`, which it fills.
+ * @param {HTMLElement} host
+ * @param {import("./store.js").Platform} platform
+ * @param {() => void} [onClose] adds a way back to the page below
+ */
+export async function mountApp(host, platform, onClose) {
+  const store = await createStore(platform);
+  const discard = discardDialog();
+  const settings = settingsDialog(platform);
+  const ctx = { platform, store, save: createSaver(store, platform), confirmDiscard: discard.ask };
+  const screens = createScreens(ctx, settings.open);
+  const messages = notices({ onRetrySave: ctx.save, onCopyUnsaved: () => copyUnsaved(store) });
+  const bottom = footer({ onSettings: settings.open, onClose });
+
+  const area = h("div", { className: "screens" }, ...Object.values(screens).map((s) => s.element));
+  attachShadow(host, area, messages.element, bottom.element, discard.element, settings.element);
+  store.subscribe(screenSwitcher(screens));
+  store.subscribe(messages.update);
+  store.subscribe(bottom.update);
+  setInterval(() => {
+    if (host.hidden) return; // back at the Doc: the clock waits
+    const { phase, type } = store.state;
+    if (phase === "practicing" && type !== "Speaking") store.dispatch("TICK");
+  }, 1000);
+}

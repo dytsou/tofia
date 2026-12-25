@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy Policy - Tofia</title>
+    <meta name="description" content="What data Tofia uses, where it goes, and how to delete it." />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
+    <link rel="icon" href="/logo.svg?v=2" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"><img src="/logo.svg?v=2" alt="" width="44" height="44" />Tofia</a>
+      <nav aria-label="Main"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/dytsou/tofia">GitHub</a></nav>
+    </header>
+    <main>
+<h1>Privacy Policy</h1>
+      <p class="muted">Last updated: December 25, 2026</p>
+      <p>This policy covers the Tofia Chrome extension, the Tofia userscript and this website. Tofia is run by the developer of <a href="https://github.com/dytsou/tofia">dytsou/tofia</a> on GitHub.</p>
+      <p><strong>In short:</strong> Tofia has no server and no user accounts. Your work stays in your browser and your own Google Drive, and is sent to Google Gemini for grading. The developer never receives it.</p>
+      <h2>What Tofia uses, and where it goes</h2>
+      <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">Data</th><th scope="col">Why</th><th scope="col">Where it goes</th></tr></thead>
+        <tbody>
+          <tr><td>Questions and your written answers</td><td>To generate questions, grade answers and keep your practice log</td><td>Your browser, the Google Gemini API, your Google Doc</td></tr>
+          <tr><td>Interview recordings</td><td>To transcribe and grade your spoken answers</td><td>The Google Gemini API. Kept in the open page only, unless you turn on saving to your Google Drive</td></tr>
+          <tr><td>Your Gemini API key and settings</td><td>To call Gemini on your behalf</td><td>Your browser. The key is sent only to Google</td></tr>
+          <tr><td>Google sign-in token (extension only)</td><td>To save to your Google Drive</td><td>Managed by Chrome and sent only to Google</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>Tofia uses the microphone only during an interview that you start. It contains no analytics, advertising or tracking.</p>
+      <h2>Google user data</h2>
+      <p>The extension requests the <code>drive.file</code> permission, which covers only files that Tofia creates or that you open with it. Tofia uses it to:</p>
+      <ul>
+        <li>find or create your “Tofia Practice” Doc, reading its name, its ID and the position where its text ends;</li>
+        <li>add your questions, answers and feedback to that Doc;</li>
+        <li>upload your recordings and link them, if you turn this on.</li>
+      </ul>
+      <p>Tofia does not send data it reads from Google Drive or Google Docs to Gemini or to anyone else. It does not sell Google user data, use it for advertising, or use it to train AI models. Neither the developer nor any other person working on Tofia can read it. Tofia's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+      <p>The userscript does not use Google sign-in. It adds text to the Google Doc you have open, then reads that Doc's text in your browser to confirm that the save worked. That text is not stored or sent anywhere else.</p>
+      <h2>Google Gemini</h2>
+      <p>Questions, answers and recordings are sent to the Gemini API with your own key, under your own agreement with Google. With an unpaid key, Google may use this content to improve its products, and human reviewers may read it. <strong>Do not include sensitive or personal information in your answers.</strong> See the <a href="https://aistudio.google.com/docs/terms">Gemini API terms</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+      <h2>Keeping and deleting your data</h2>
+      <ul>
+        <li><strong>In your browser:</strong> your settings, your current question and draft, your latest results and any text not saved yet. Removing the extension deletes them. For the userscript, delete the script and its stored values in your userscript manager.</li>
+        <li><strong>In Google Drive:</strong> your Doc and recordings stay until you delete them. They are private unless you share them.</li>
+        <li><strong>Google access:</strong> remove it at any time in your <a href="https://myaccount.google.com/connections">Google Account</a>.</li>
+      </ul>
+      <p>The developer holds no copy of your data, so there is nothing for the developer to delete.</p>
+      <h2>Security</h2>
+      <p>All data is sent over HTTPS. Your API key is stored in your browser's extension storage without extra encryption, so do not use Tofia on a computer you do not trust.</p>
+      <h2>This website</h2>
+      <p>This website sets no cookies and has no analytics. It is hosted on Cloudflare Pages, and Cloudflare may process technical data such as IP addresses to deliver and protect it. See the <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare Privacy Policy</a>.</p>
+      <h2>Age</h2>
+      <p>Tofia is for people aged 18 or older, as the Gemini API terms require.</p>
+      <h2>Changes and contact</h2>
+      <p>Changes to this policy are published on this page with a new date. For questions, <a href="https://github.com/dytsou/tofia/issues">open an issue on GitHub</a>. Issues are public, so please leave out personal information.</p>
+    </main>
+    <footer>
+      <p>Tofia is an independent practice tool. TOEFL is a registered trademark of ETS. Tofia is not affiliated with, endorsed by, or approved by ETS or Google.</p>
+      <ul><li><a href="/privacy">Privacy Policy</a></li><li><a href="/terms">Terms of Service</a></li><li><a href="https://github.com/dytsou/tofia/issues">Contact</a></li></ul>
+    </footer>
+  </body>
+</html>

@@ -17,6 +17,15 @@ import {
 } from "./services/gemini.js";
 import { requireApiKey } from "./middleware/auth.js";
 import { normalizeErrorType } from "./lib/errorTypes.js";
+import {
+  parseTypingStatsPayload,
+  typingStatsCreateInput,
+} from "./lib/typingStatsValidation.js";
+import {
+  findWritingMatches,
+  groupRevisionsByQuestion,
+  validateWritingSearchQuery,
+} from "./lib/writingSearch.js";
 
 dotenv.config();
 
@@ -54,7 +63,7 @@ const revisionInclude = {
   revisions: {
     // Contract: revisions are always returned newest-first for clients.
     orderBy: { createdAt: "desc" as const },
-    include: { errorLogs: true },
+    include: { errorLogs: true, typingStats: true },
   },
 } satisfies Prisma.SubmissionInclude;
 
@@ -346,7 +355,7 @@ app.get("/api/questions/:id/latest-submission", async (req, res) => {
 });
 
 app.post("/api/submissions", async (req, res) => {
-  const { questionId, text } = req.body;
+  const { questionId, text, typingStats: typingStatsBody } = req.body;
 
   if (!text || typeof text !== "string") {
     return res.status(400).json({ error: "Essay text is required" });
@@ -396,6 +405,18 @@ app.post("/api/submissions", async (req, res) => {
       };
     }
 
+    const parsedTypingStats = typingStatsBody
+      ? parseTypingStatsPayload(typingStatsBody)
+      : null;
+    if (typingStatsBody && !parsedTypingStats) {
+      return res.status(400).json({ error: "Invalid typing stats payload" });
+    }
+    if (parsedTypingStats) {
+      revisionData.typingStats = {
+        create: typingStatsCreateInput(parsedTypingStats),
+      };
+    }
+
     const submission = await prisma.submission.upsert({
       where: { questionId },
       create: {
@@ -416,6 +437,107 @@ app.post("/api/submissions", async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to process submission" });
+  }
+});
+
+app.get("/api/typing-stats", async (_req, res) => {
+  try {
+    const rows = await prisma.typingStats.findMany({
+      include: {
+        revision: {
+          include: {
+            submission: {
+              include: { question: true },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    res.json(
+      rows.map((row) => ({
+        id: row.id,
+        netWpm: row.netWpm,
+        rawWpm: row.rawWpm,
+        peakWpm: row.peakWpm,
+        wallClockWpm: row.wallClockWpm,
+        consistency: row.consistency,
+        flowRatio: row.flowRatio,
+        activeSeconds: row.activeSeconds,
+        totalSeconds: row.totalSeconds,
+        pauseCount: row.pauseCount,
+        burstCount: row.burstCount,
+        keystrokeCount: row.keystrokeCount,
+        backspaceCount: row.backspaceCount,
+        wordCount: row.wordCount,
+        timerRemainingSeconds: row.timerRemainingSeconds,
+        wpmTimeline: row.wpmTimeline,
+        pauses: row.pauses,
+        bursts: row.bursts,
+        keyFrequency: row.keyFrequency,
+        createdAt: row.createdAt,
+        revisionId: row.revisionId,
+        question: {
+          id: row.revision.submission.question.id,
+          type: row.revision.submission.question.type,
+          title: row.revision.submission.question.title,
+        },
+      })),
+    );
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to fetch typing stats" });
+  }
+});
+
+app.get("/api/writing-search", async (req, res) => {
+  const query = validateWritingSearchQuery(
+    typeof req.query.q === "string" ? req.query.q : undefined,
+  );
+
+  if (!query) {
+    return res.status(400).json({ error: "Invalid search query" });
+  }
+
+  try {
+    const revisions = await prisma.submissionRevision.findMany({
+      select: {
+        id: true,
+        text: true,
+        createdAt: true,
+        submissionId: true,
+        submission: {
+          select: {
+            questionId: true,
+            question: {
+              select: {
+                title: true,
+                type: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    const rows = groupRevisionsByQuestion(
+      revisions.map((revision) => ({
+        revisionId: revision.id,
+        revisionText: revision.text,
+        revisionCreatedAt: revision.createdAt,
+        submissionId: revision.submissionId,
+        questionId: revision.submission.questionId,
+        questionTitle: revision.submission.question.title,
+        questionType: revision.submission.question.type,
+      })),
+    );
+
+    res.json(findWritingMatches(query, rows));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to search writing" });
   }
 });
 
@@ -536,7 +658,9 @@ app.post("/api/speaking/questions", async (req, res) => {
       !ensureString(nextQuestion3) ||
       !ensureString(nextQuestion4)
     ) {
-      return res.status(400).json({ error: "Missing speaking question fields" });
+      return res
+        .status(400)
+        .json({ error: "Missing speaking question fields" });
     }
 
     const speakingQuestion = await prisma.speakingQuestion.create({

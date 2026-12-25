@@ -1,0 +1,100 @@
+import { recordingLine } from "./recordingLink.js";
+
+/**
+ * Plain-text session blocks for Google Docs append log (KTD6).
+ * Every block carries its own Time line, which the userscript uses to confirm the save.
+ */
+
+const SESSION_HEADER = "=== TOEFL Writing Session ===";
+
+/**
+ * @param {{ type: string, title: string, content: string, timestamp?: string }} session
+ * @returns {string}
+ */
+export function formatPromptBlock(session) {
+  const ts = session.timestamp ?? new Date().toISOString();
+  return [
+    SESSION_HEADER,
+    `Type: ${session.type}`,
+    `Time: ${ts}`,
+    "",
+    "## Prompt",
+    `Title: ${session.title}`,
+    "",
+    session.content,
+    "",
+  ].join("\n");
+}
+
+/**
+ * @param {{
+ *   essay: string,
+ *   attempt?: number,
+ *   score?: number | null,
+ *   feedback?: string | null,
+ *   errors?: { type: string, incorrect: string, suggestion: string, explanation: string }[],
+ *   gradingFailed?: boolean,
+ *   gradingFailedReason?: string,
+ *   timestamp?: string,
+ * }} result
+ * @returns {string}
+ */
+export function formatScoreBlock(result) {
+  const heading =
+    result.attempt > 1 ? `## Essay (attempt ${result.attempt})` : "## Essay";
+  const time = `Time: ${result.timestamp ?? new Date().toISOString()}`;
+  const lines = ["", heading, time, "", result.essay ?? "", ""];
+
+  if (result.gradingFailed) {
+    lines.push("## GRADING FAILED");
+    lines.push(result.gradingFailedReason || "Evaluation failed.");
+    lines.push("");
+    return lines.join("\n");
+  }
+
+  lines.push(...evaluationLines(result));
+  return lines.join("\n");
+}
+
+/**
+ * @param {{ title: string, introduction: string, timestamp?: string, answers: {
+ *   number: number, question: string, transcript: string, driveUrl?: string,
+ *   score: number, feedback: string, errors: object[],
+ * }[] }} session
+ * @returns {string}
+ */
+export function formatSpeakingBlock(session) {
+  const lines = [
+    "=== TOEFL Speaking Session ===",
+    `Time: ${session.timestamp ?? new Date().toISOString()}`,
+    `Title: ${session.title}`,
+    "",
+    session.introduction,
+    "",
+  ];
+  for (const answer of session.answers) {
+    lines.push(`## Question ${answer.number}`, answer.question, "");
+    if (answer.driveUrl) lines.push(recordingLine(answer.driveUrl), "");
+    lines.push("## Transcript", answer.transcript || "(no speech recognized)", "");
+    lines.push(...evaluationLines(answer));
+  }
+  return lines.join("\n");
+}
+
+function evaluationLines({ score, feedback, errors }) {
+  const lines = ["## Score", String(score ?? ""), ""];
+  lines.push("## Feedback", feedback ?? "", "", "## Errors");
+  if (!errors?.length) {
+    lines.push("(none)");
+  } else {
+    for (const err of errors) {
+      lines.push(
+        `- [${err.type}] "${err.incorrect}" → ${err.suggestion} (${err.explanation})`,
+      );
+    }
+  }
+  lines.push("");
+  return lines;
+}
+
+export { SESSION_HEADER };

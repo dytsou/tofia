@@ -1,13 +1,23 @@
 import axios from 'axios';
 import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Timer, ChevronRight, AlertTriangle, History, CheckCircle2, Loader2, Sparkles, BookOpen, Star } from 'lucide-react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { Timer, ChevronRight, AlertTriangle, History, CheckCircle2, Loader2, Sparkles, BookOpen, Star, Keyboard } from 'lucide-react';
 import ReactDiffViewer from 'react-diff-viewer-continued';
+import { EssayFindHighlightLayer } from '../components/EssayFindHighlightLayer';
+import { WritingSearchHighlight } from '../components/WritingSearchHighlight';
+import { useWritingFind } from '../components/WritingFindProvider';
+import { parseWritingSearchDeepLink } from '../hooks/useWritingSearchDeepLink';
+import { scrollTextareaToRange } from '../lib/scrollTextareaToRange';
+import { resolveEditorFindRange } from '../lib/writingTextHighlight';
 import { api } from '../api';
+import { TypingStatsSummary } from '../components/TypingStatsSummary';
+import { WpmTimelineChart } from '../components/WpmTimelineChart';
+import { useTypingAnalytics } from '../hooks/useTypingAnalytics';
 import { mapRevisions, type ErrorLog, type Question, type Revision } from '../types';
 
 const Practice = () => {
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const questionId = id ? parseInt(id, 10) : Number.NaN;
   const [question, setQuestion] = useState<Question | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -15,13 +25,45 @@ const Practice = () => {
   const [comparisonBase, setComparisonBase] = useState('');
   const [selectedRevision, setSelectedRevision] = useState<Revision | null>(null);
   const [timeLeft, setTimeLeft] = useState(420);
+  const [isTimerPaused, setIsTimerPaused] = useState(false);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [evalWarning, setEvalWarning] = useState('');
   const [revisions, setRevisions] = useState<Revision[]>([]);
+  const [revisionHighlight, setRevisionHighlight] = useState<{
+    text: string;
+    query: string;
+    activeStart: number;
+    activeEnd: number;
+  } | null>(null);
+  const [editorFindHighlight, setEditorFindHighlight] = useState<{
+    query: string;
+    activeStart: number;
+    activeEnd: number;
+    revealActiveMatch?: boolean;
+  } | null>(null);
   const timerRef = useRef<number | null>(null);
+  const isTimerPausedRef = useRef(false);
   const reportRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingToggles = useRef(new Set<number>());
+  const {
+    liveStats,
+    recordKeyDown,
+    recordPaste,
+    recordChange,
+    getSnapshot,
+    reset: resetTypingAnalytics,
+  } = useTypingAnalytics();
+  const appliedDeepLinkRef = useRef<string | null>(null);
+  const textRef = useRef(text);
+  const latestRevisionIdRef = useRef<number | null>(null);
+  const selectedRevisionRef = useRef(selectedRevision);
+  const { registerEditorFind } = useWritingFind();
+
+  textRef.current = text;
+  latestRevisionIdRef.current = revisions[0]?.id ?? null;
+  selectedRevisionRef.current = selectedRevision;
 
   const currentReport = selectedRevision ?? revisions[0];
   const invalidLink = !id || Number.isNaN(questionId);
@@ -65,6 +107,7 @@ const Practice = () => {
       });
 
     timerRef.current = window.setInterval(() => {
+      if (isTimerPausedRef.current) return;
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
 
@@ -79,6 +122,88 @@ const Practice = () => {
     reportRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [currentReport?.id]);
 
+  useEffect(() => {
+    if (Number.isNaN(questionId)) return;
+
+    registerEditorFind({
+      questionId,
+      getText: () => textRef.current,
+      getLatestRevisionId: () => latestRevisionIdRef.current,
+      canHighlight: () => selectedRevisionRef.current === null,
+      setHighlight: setEditorFindHighlight,
+    });
+
+    return () => registerEditorFind(null);
+  }, [questionId, registerEditorFind]);
+
+  useEffect(() => {
+    const deepLinkKey = searchParams.toString();
+    const deepLink = parseWritingSearchDeepLink(deepLinkKey);
+    if (!deepLink) {
+      appliedDeepLinkRef.current = null;
+      return;
+    }
+    if (revisions.length === 0) return;
+    if (appliedDeepLinkRef.current === deepLinkKey) return;
+
+    const revision = revisions.find((rev) => rev.id === deepLink.revisionId);
+    if (!revision) {
+      const clearParamsFrame = window.requestAnimationFrame(() => {
+        setSearchParams({}, { replace: true });
+      });
+      return () => window.cancelAnimationFrame(clearParamsFrame);
+    }
+
+    const applyDeepLinkFrame = window.requestAnimationFrame(() => {
+      appliedDeepLinkRef.current = deepLinkKey;
+      const revisionIndex = revisions.findIndex((rev) => rev.id === deepLink.revisionId);
+      const isLatest = revisionIndex === 0;
+
+      if (isLatest) {
+        setSelectedRevision(null);
+        setRevisionHighlight(null);
+        const resolved = resolveEditorFindRange(
+          textRef.current,
+          deepLink.q,
+          deepLink.start,
+          deepLink.end,
+        );
+        if (resolved) {
+          setEditorFindHighlight({
+            query: deepLink.q,
+            activeStart: resolved.start,
+            activeEnd: resolved.end,
+          });
+        }
+        if (revisions.length > 1) {
+          setComparisonBase(revisions[1].text);
+        }
+        window.requestAnimationFrame(() => {
+          const textarea = textareaRef.current;
+          if (!textarea) return;
+          scrollTextareaToRange(textarea, deepLink.start, deepLink.end);
+          textarea.focus({ preventScroll: true });
+        });
+      } else {
+        setSelectedRevision(revision);
+        setEditorFindHighlight(null);
+        setComparisonBase(revision.text);
+        setRevisionHighlight({
+          text: revision.text,
+          query: deepLink.q,
+          activeStart: deepLink.start,
+          activeEnd: deepLink.end,
+        });
+      }
+
+      setSearchParams({}, { replace: true });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(applyDeepLinkFrame);
+    };
+  }, [revisions, searchParams, setSearchParams]);
+
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
@@ -90,8 +215,21 @@ const Practice = () => {
     return Number.isInteger(score) ? score.toString() : score.toFixed(1);
   };
 
+  const pauseTimer = () => {
+    isTimerPausedRef.current = true;
+    setIsTimerPaused(true);
+  };
+
+  const resumeTimer = () => {
+    isTimerPausedRef.current = false;
+    setIsTimerPaused(false);
+  };
+
   const handleSave = async () => {
     if (isEvaluating || Number.isNaN(questionId)) return;
+
+    const timerRemainingSeconds = timeLeft;
+    pauseTimer();
     setIsEvaluating(true);
     setSaveError('');
     setEvalWarning('');
@@ -102,6 +240,10 @@ const Practice = () => {
       const res = await api.post('/submissions', {
         questionId,
         text,
+        typingStats: {
+          ...getSnapshot(),
+          timerRemainingSeconds,
+        },
       });
       const mappedRevisions = mapRevisions(res.data.submission.revisions);
       setRevisions(mappedRevisions);
@@ -117,9 +259,12 @@ const Practice = () => {
       if (mappedRevisions.length > 1) {
         setComparisonBase(mappedRevisions[1].text);
       }
+
+      resetTypingAnalytics();
     } catch (err) {
       console.error(err);
       setSaveError('Submission failed. Please try again.');
+      resumeTimer();
     } finally {
       setIsEvaluating(false);
     }
@@ -205,9 +350,21 @@ const Practice = () => {
             </div>
           </div>
         </div>
-        <div className="timer-card">
-          <Timer size={17} className={timeLeft < 60 ? 'text-red-500 animate-pulse' : 'text-primary'} />
-          <span className={`timer-text ${timeLeft < 60 ? 'text-red-500' : ''}`}>{formatTime(timeLeft)}</span>
+        <div className="practice-header-metrics">
+          <div className="timer-card">
+            <Timer size={17} className={timeLeft < 60 && !isTimerPaused ? 'text-red-500 animate-pulse' : 'text-primary'} />
+            <span className={`timer-text ${timeLeft < 60 && !isTimerPaused ? 'text-red-500' : ''}`}>
+              {formatTime(timeLeft)}
+            </span>
+            {isTimerPaused && <span className="timer-paused-label">PAUSED</span>}
+          </div>
+          <div className="typing-stats-bar" aria-live="polite">
+            <span>{liveStats.netWpm} net WPM</span>
+            <span>{liveStats.wallClockWpm} wall WPM</span>
+            <span>{liveStats.activeSeconds}s active</span>
+            <span>{liveStats.pauseCount} pauses</span>
+            <span>{Math.round(liveStats.flowRatio * 100)}% flow</span>
+          </div>
         </div>
       </div>
 
@@ -251,6 +408,8 @@ const Practice = () => {
                     onClick={() => {
                       setSelectedRevision(rev);
                       setComparisonBase(rev.text);
+                      setRevisionHighlight(null);
+                      setEditorFindHighlight(null);
                     }}
                   >
                     <div className="text-left">
@@ -268,6 +427,11 @@ const Practice = () => {
                         })}
                       </div>
                     </div>
+                    {rev.typingStats && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary/15 text-primary">
+                        {Math.round(rev.typingStats.netWpm)} WPM
+                      </span>
+                    )}
                     {rev.score !== null && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500 text-white">
                         {formatScore(rev.score)}/5
@@ -281,13 +445,47 @@ const Practice = () => {
         </div>
 
         <div className="lg-span-8 practice-editor-stack">
-          <div className="essay-editor-shell">
-            <textarea
-              className="essay-textarea"
-              placeholder="Start your TOEFL essay here..."
-              value={text}
-              onChange={(e) => setText(e.target.value)}
+          {revisionHighlight && (
+            <WritingSearchHighlight
+              text={revisionHighlight.text}
+              query={revisionHighlight.query}
+              activeStart={revisionHighlight.activeStart}
+              activeEnd={revisionHighlight.activeEnd}
             />
+          )}
+          <div className="essay-editor-shell">
+            <div className="essay-textarea-stack">
+              {editorFindHighlight && (
+                <EssayFindHighlightLayer
+                  text={text}
+                  query={editorFindHighlight.query}
+                  activeStart={editorFindHighlight.activeStart}
+                  activeEnd={editorFindHighlight.activeEnd}
+                  revealActiveMatch={editorFindHighlight.revealActiveMatch}
+                  textareaRef={textareaRef}
+                />
+              )}
+              <textarea
+                ref={textareaRef}
+                className={`essay-textarea${editorFindHighlight ? ' has-find-highlights' : ''}`}
+                placeholder="Start your TOEFL essay here..."
+                value={text}
+                onChange={(e) => {
+                  if (isTimerPaused) resumeTimer();
+                  setEditorFindHighlight(null);
+                  setText(e.target.value);
+                  recordChange(e.target.value);
+                }}
+              onKeyDown={(e) => {
+                if (isTimerPaused) resumeTimer();
+                recordKeyDown(e.key);
+              }}
+              onPaste={() => {
+                if (isTimerPaused) resumeTimer();
+                recordPaste();
+              }}
+            />
+            </div>
             <div className="word-count-badge">
               {text.trim() ? text.trim().split(/\s+/).length : 0} WORDS
             </div>
@@ -307,6 +505,23 @@ const Practice = () => {
           </button>
 
           <div ref={reportRef} className="pt-4">
+            {currentReport?.typingStats && (
+              <div className="card mb-6 typing-session-card">
+                <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+                  <Keyboard size={20} className="text-primary" />
+                  Typing session
+                </h2>
+                <TypingStatsSummary stats={currentReport.typingStats} />
+                <WpmTimelineChart timeline={currentReport.typingStats.wpmTimeline} />
+              </div>
+            )}
+
+            {currentReport && !currentReport.typingStats && (
+              <div className="card mb-6 typing-session-card">
+                <p className="text-muted">No typing data for this version.</p>
+              </div>
+            )}
+
             {currentReport?.feedback && (
               <div className="animate-fade">
                 <div className="card" style={{ borderLeft: '4px solid var(--color-primary)' }}>
