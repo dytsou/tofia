@@ -6,8 +6,8 @@ import { hasUnfinishedWork, initialState, reduce } from "./practiceState.js";
 const doc = { id: "d", tabId: null, name: "Log" };
 const ready = (type = "Email") =>
   reduce(initialState(), {
-    type: "GENERATE_OK",
-    payload: { type, title: "t", content: "c", questions: [], doc },
+    type: "OPEN_QUESTION",
+    payload: { type, title: "t", content: "c", questions: [], doc, results: [] },
   });
 const start = (type) => reduce(ready(type), { type: "BEGIN" });
 

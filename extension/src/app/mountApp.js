@@ -1,5 +1,7 @@
 import { driveOption } from "../drive/driveOption.js";
-import { discardDialog } from "../question/discardDialog.js";
+import { readHistory, removeQuestion } from "../history/history.js";
+import { practiceAgain, viewRecords } from "../history/openRecord.js";
+import { questionList } from "../history/questionList.js";
 import { startCustom, startGenerated } from "../question/startSession.js";
 import { docPanel } from "../saving/docPanel.js";
 import { footer } from "../saving/footer.js";
@@ -12,6 +14,7 @@ import { currentScreen } from "../screens/screen.js";
 import { writingScreen } from "../screens/writingScreen.js";
 import { readSettings } from "../settings/settings.js";
 import { settingsDialog } from "../settings/settingsDialog.js";
+import { confirmDialog } from "../shared/confirmDialog.js";
 import { h } from "../shared/dom.js";
 import { gradeRecordings, runInterview, stopInterview } from "../speaking/speakingFlow.js";
 import { scoreEssay } from "../writing/scoreEssay.js";
@@ -31,7 +34,21 @@ async function copyUnsaved(store) {
 }
 
 /** @param {import("./store.js").AppContext} ctx */
-function createScreens(ctx, openSettings) {
+function createQuestionList(ctx, confirmDelete) {
+  const { platform, store } = ctx;
+  return questionList(() => readHistory(platform), {
+    onPractice: (record) => practiceAgain(ctx, record),
+    onView: (record) => viewRecords(ctx, record),
+    async onDelete({ id, title }) {
+      if (!(await confirmDelete())) return;
+      await removeQuestion(platform, id);
+      store.dispatch("SET_STATUS", `Deleted “${title}”.`);
+    },
+  });
+}
+
+/** @param {import("./store.js").AppContext} ctx */
+function createScreens(ctx, questions, openSettings) {
   const { store, platform, confirmDiscard } = ctx;
   const begin = () =>
     store.state.type === "Speaking" ? runInterview(ctx) : store.dispatch("BEGIN");
@@ -39,7 +56,7 @@ function createScreens(ctx, openSettings) {
     if (!hasUnfinishedWork(store.state) || (await confirmDiscard())) store.dispatch("LEAVE");
   };
   return {
-    home: homeScreen(store.state.type, {
+    home: homeScreen(store.state.type, questions, {
       async onGenerate(type) {
         if ((await readSettings(platform)).key) await startGenerated(ctx, type);
         else await openSettings();
@@ -86,17 +103,27 @@ function attachShadow(host, ...children) {
  */
 export async function mountApp(host, platform, onClose) {
   const store = await createStore(platform);
-  const discard = discardDialog();
+  const discard = confirmDialog({
+    title: "Discard your current answer?",
+    text: "It has not been scored or saved to Google Docs.",
+    confirm: "Discard",
+  });
+  const remove = confirmDialog({
+    title: "Delete this question and its records?",
+    text: "They disappear from Tofia. What is already in Google Docs stays there.",
+    confirm: "Delete",
+  });
   const settings = settingsDialog(platform);
   const ctx = { platform, store, save: createSaver(store, platform), confirmDiscard: discard.ask };
-  const screens = createScreens(ctx, settings.open);
+  const screens = createScreens(ctx, createQuestionList(ctx, remove.ask), settings.open);
   const messages = notices({ onRetrySave: ctx.save, onCopyUnsaved: () => copyUnsaved(store) });
   const doc = docPanel();
   const bottom = footer(doc.toggle, { onSettings: settings.open, onClose });
 
   const views = Object.values(screens).map((s) => s.element);
   const area = h("div", { className: "screens" }, ...views, doc.element);
-  attachShadow(host, area, messages.element, bottom.element, discard.element, settings.element);
+  const dialogs = [discard.element, remove.element, settings.element];
+  attachShadow(host, area, messages.element, bottom.element, ...dialogs);
   store.subscribe(screenSwitcher(screens));
   store.subscribe(doc.update);
   store.subscribe(messages.update);

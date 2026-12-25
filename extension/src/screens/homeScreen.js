@@ -26,10 +26,11 @@ function customQuestion(onUse) {
 
 /**
  * @param {string} selected
+ * @param {import("../shared/dom.js").Component} questions
  * @param {{ onGenerate: (type: string) => void, onUseCustom: (type: string, text: string) => void }} actions
  * @returns {import("../shared/dom.js").Component}
  */
-export function homeScreen(selected, { onGenerate, onUseCustom }) {
+export function homeScreen(selected, questions, { onGenerate, onUseCustom }) {
   const options = Object.entries(TASKS).map((task) => taskOption(task, selected));
   const legend = h("legend", {}, "Choose a task");
   const tasks = h("fieldset", {}, legend, h("div", { className: "tasks" }, ...options));
@@ -47,10 +48,11 @@ export function homeScreen(selected, { onGenerate, onUseCustom }) {
       "div",
       { className: "screen" },
       h("header", { className: "topbar" }, h("h1", { tabIndex: -1 }, "Tofia")),
-      h("main", { className: "page stack" }, form, custom.element),
+      h("main", { className: "page stack" }, form, custom.element, questions.element),
     ),
     update(state) {
       for (const control of [tasks, generate, custom.button]) control.disabled = isBusy(state);
+      questions.update(state);
     },
   };
 }

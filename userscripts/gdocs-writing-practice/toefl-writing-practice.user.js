@@ -39,6 +39,7 @@
   function initialState() {
     return {
       phase: "idle",
+      recordId: "",
       type: "Email",
       title: "",
       prompt: "",
@@ -70,10 +71,12 @@
       saveError: next.pending.length ? "Results from last time are not saved yet." : ""
     };
   }
-  function openQuestion(state, { type, title, content, questions, doc }) {
+  function openQuestion(state, { id, type, title, content, questions, doc, results }) {
     return {
       ...initialState(),
       phase: "ready",
+      recordId: id,
+      attempt: results.length,
       type,
       title,
       prompt: content,
@@ -103,7 +106,14 @@
       status: "Preparing your question…",
       error: ""
     }),
-    GENERATE_OK: openQuestion,
+    OPEN_QUESTION: openQuestion,
+    /** Shows the graded answers. Revising goes on from the last one. */
+    OPEN_RECORDS: (s2, record) => ({
+      ...openQuestion(s2, record),
+      phase: "scored",
+      results: record.results,
+      essay: record.results.at(-1).essay ?? ""
+    }),
     TICK: (s2) => s2.phase === "practicing" && s2.type !== "Speaking" ? { ...s2, timerRemaining: softDecrement(s2.timerRemaining) } : s2,
     RECORD_START: (s2) => ({
       ...s2,
@@ -242,30 +252,94 @@
     };
   }
 
-  // ../../extension/src/question/discardDialog.js
-  function discardDialog() {
-    const element = h(
-      "dialog",
-      { "aria-labelledby": "discard-title" },
-      h("h1", { id: "discard-title" }, "Discard your current answer?"),
-      h("p", {}, "It has not been scored or saved to Google Docs."),
+  // ../../extension/src/history/history.js
+  var KEY2 = "history";
+  var readHistory = async (platform) => await platform.getValue(KEY2) ?? [];
+  var update = async (platform, change) => platform.setValue(KEY2, change(await readHistory(platform)));
+  async function addQuestion(platform, question) {
+    const record = { ...question, id: crypto.randomUUID(), createdAt: localTime(), results: [] };
+    await update(platform, (records) => [record, ...records]);
+    return record;
+  }
+  var addResults = (platform, id, results) => update(
+    platform,
+    (records) => records.map((r) => r.id === id ? { ...r, results: [...r.results, ...results] } : r)
+  );
+  var removeQuestion = (platform, id) => update(platform, (records) => records.filter((r) => r.id !== id));
+
+  // ../../extension/src/history/openRecord.js
+  var withDoc = async (platform, record) => platform.openPracticeTab ? record : { ...record, doc: await platform.getDoc() };
+  var practiceAgain = async ({ platform, store }, record) => store.dispatch("OPEN_QUESTION", await withDoc(platform, record));
+  var viewRecords = async ({ platform, store }, record) => store.dispatch("OPEN_RECORDS", await withDoc(platform, record));
+
+  // ../../extension/src/question/tasks.js
+  var TASKS = {
+    Email: {
+      section: "Writing",
+      name: "Write an Email",
+      detail: "7 minutes",
+      directions: [
+        "You will read some information and use it to write an email.",
+        "You will have 7 minutes to write the email."
+      ]
+    },
+    Academic: {
+      section: "Writing",
+      name: "Write for an Academic Discussion",
+      detail: "10 minutes",
+      directions: [
+        "A professor has posted a question and students have responded. Write a post that contributes to the discussion.",
+        "You will have 10 minutes to write. An effective response contains at least 100 words."
+      ]
+    },
+    Speaking: {
+      section: "Speaking",
+      name: "Take an Interview",
+      detail: "4 questions, 45 seconds each",
+      directions: [
+        "An interviewer will introduce a topic and ask you 4 questions. You will hear each question once and will not see it.",
+        "You will have 45 seconds to answer each question, with no time to prepare. Recording starts right after the question."
+      ]
+    }
+  };
+
+  // ../../extension/src/history/questionList.js
+  function progress({ results }) {
+    if (!results.length) return "Not practiced yet";
+    return `Latest score ${results.at(-1).score} / 5 (${results.at(-1).label})`;
+  }
+  function questionItem(record, { onPractice, onView, onDelete }) {
+    const { type, title, createdAt, results } = record;
+    const action = (name, onClick) => h("button", { type: "button", onClick, ariaLabel: `${name}: ${title}` }, name);
+    const buttons = [action("Practice again", () => onPractice(record))];
+    if (results.length) buttons.push(action("View records", () => onView(record)));
+    buttons.push(action("Delete", () => onDelete(record)));
+    return h(
+      "li",
+      { className: "card stack" },
       h(
-        "form",
-        { method: "dialog", className: "row" },
-        h("button", { value: "keep", autofocus: true }, "Keep it"),
-        h("button", { value: "discard", className: "danger" }, "Discard")
-      )
+        "div",
+        {},
+        h("small", {}, `${TASKS[type].name} · ${createdAt}`),
+        h("h3", {}, title),
+        h("small", {}, progress(record))
+      ),
+      h("div", { className: "tools" }, ...buttons)
     );
+  }
+  function questionList(read, actions) {
+    const list = h("ul", { className: "plain stack" });
+    const element = h("fieldset", {}, h("legend", {}, "Your questions"), list);
+    async function load() {
+      const records = await read();
+      element.hidden = !records.length;
+      list.replaceChildren(...records.map((record) => questionItem(record, actions)));
+    }
     return {
       element,
-      ask() {
-        element.returnValue = "";
-        element.showModal();
-        return new Promise(
-          (resolve) => element.addEventListener("close", () => resolve(element.returnValue === "discard"), {
-            once: true
-          })
-        );
+      update(state) {
+        element.disabled = isBusy(state);
+        if (!element.disabled) void load();
       }
     };
   }
@@ -275,9 +349,10 @@
   var recordingLine = (url) => LABEL + url;
 
   // ../../extension/src/saving/sessionBlock.js
-  var SESSION_HEADER = "=== TOEFL Writing Session ===";
+  var blockTime = () => `${localTime()}.${String(Date.now() % 1e3).padStart(3, "0")}`;
+  var SESSION_HEADER = "=== TOEFL Practice ===";
   function formatPromptBlock(session) {
-    const ts = session.timestamp ?? localTime();
+    const ts = session.timestamp ?? blockTime();
     return [
       SESSION_HEADER,
       `Type: ${session.type}`,
@@ -292,7 +367,7 @@
   }
   function formatScoreBlock(result) {
     const heading = result.attempt > 1 ? `## Essay (attempt ${result.attempt})` : "## Essay";
-    const time = `Time: ${result.timestamp ?? localTime()}`;
+    const time = `Time: ${result.timestamp ?? blockTime()}`;
     const lines = ["", heading, time, "", result.essay ?? "", ""];
     if (result.gradingFailed) {
       lines.push("## GRADING FAILED", result.gradingFailedReason || "Evaluation failed.", "");
@@ -304,7 +379,7 @@
   function formatSpeakingBlock(session) {
     const lines = [
       "=== TOEFL Speaking Session ===",
-      `Time: ${session.timestamp ?? localTime()}`,
+      `Time: ${session.timestamp ?? blockTime()}`,
       `Title: ${session.title}`,
       "",
       session.introduction,
@@ -424,16 +499,16 @@
   }
 
   // ../../extension/src/settings/settings.js
-  var KEY2 = "geminiApiKey";
+  var KEY3 = "geminiApiKey";
   var MODEL = "geminiModel";
   async function readSettings(platform) {
     return {
-      key: await platform.getValue(KEY2) ?? "",
+      key: await platform.getValue(KEY3) ?? "",
       model: await platform.getValue(MODEL) ?? ""
     };
   }
   async function writeSettings(platform, { key, model }) {
-    if (key.trim()) await platform.setValue(KEY2, key.trim());
+    if (key.trim()) await platform.setValue(KEY3, key.trim());
     await platform.setValue(MODEL, model.trim());
   }
   async function geminiConfig(platform) {
@@ -568,13 +643,14 @@ RULES:
       if (platform.openPracticeTab) {
         doc = await platform.openPracticeTab(doc, `${localTime()} ${type}: ${question.title}`);
       }
-      store.dispatch("GENERATE_OK", { ...question, type, doc });
+      store.dispatch("OPEN_QUESTION", await addQuestion(platform, { ...question, type, doc }));
     } catch (e) {
       store.dispatch("FAIL", errorMessage(e));
       return;
     }
-    if (type === "Speaking") return;
-    store.dispatch("QUEUE_SAVE", formatPromptBlock({ ...store.state, content: store.state.prompt }));
+    const { title, prompt, questions } = store.state;
+    const content = [prompt, ...questions].join("\n\n");
+    store.dispatch("QUEUE_SAVE", formatPromptBlock({ type, title, content }));
     await save();
   }
   var startGenerated = (ctx, type) => startSession(
@@ -680,37 +756,6 @@ RULES:
     };
   }
 
-  // ../../extension/src/question/tasks.js
-  var TASKS = {
-    Email: {
-      section: "Writing",
-      name: "Write an Email",
-      detail: "7 minutes",
-      directions: [
-        "You will read some information and use it to write an email.",
-        "You will have 7 minutes to write the email."
-      ]
-    },
-    Academic: {
-      section: "Writing",
-      name: "Write for an Academic Discussion",
-      detail: "10 minutes",
-      directions: [
-        "A professor has posted a question and students have responded. Write a post that contributes to the discussion.",
-        "You will have 10 minutes to write. An effective response contains at least 100 words."
-      ]
-    },
-    Speaking: {
-      section: "Speaking",
-      name: "Take an Interview",
-      detail: "4 questions, 45 seconds each",
-      directions: [
-        "An interviewer will introduce a topic and ask you 4 questions. You will hear each question once and will not see it.",
-        "You will have 45 seconds to answer each question, with no time to prepare. Recording starts right after the question."
-      ]
-    }
-  };
-
   // ../../extension/src/screens/topBar.js
   function topBar(...controls) {
     const section = h("span", { className: "section" });
@@ -769,7 +814,7 @@ RULES:
     );
     return { element: h("details", {}, h("summary", {}, "Use my own question"), form), button };
   }
-  function homeScreen(selected, { onGenerate, onUseCustom }) {
+  function homeScreen(selected, questions, { onGenerate, onUseCustom }) {
     const options = Object.entries(TASKS).map((task) => taskOption(task, selected));
     const legend = h("legend", {}, "Choose a task");
     const tasks = h("fieldset", {}, legend, h("div", { className: "tasks" }, ...options));
@@ -787,10 +832,11 @@ RULES:
         "div",
         { className: "screen" },
         h("header", { className: "topbar" }, h("h1", { tabIndex: -1 }, "Tofia")),
-        h("main", { className: "page stack" }, form, custom.element)
+        h("main", { className: "page stack" }, form, custom.element, questions.element)
       ),
       update(state) {
         for (const control of [tasks, generate, custom.button]) control.disabled = isBusy(state);
+        questions.update(state);
       }
     };
   }
@@ -939,16 +985,18 @@ RULES:
       h("p", { className: "muted" }, explanation)
     );
   }
-  function resultCard({ label, score, feedback, polished, errors, transcript }) {
+  var fold = (title, text) => h("details", {}, h("summary", {}, title), h("p", { className: "polished" }, text));
+  function resultCard({ label, time, score, feedback, polished, errors, question, transcript, essay }) {
     const card = h(
       "article",
       { className: "card stack" },
       h("h3", {}, `${label}: ${score} / 5`),
+      h("small", {}, time ?? ""),
       h("p", {}, feedback)
     );
-    if (transcript) {
-      card.append(h("details", {}, h("summary", {}, "Transcript"), h("p", {}, transcript)));
-    }
+    if (question) card.append(fold("Question", question));
+    if (transcript) card.append(fold("Transcript", transcript));
+    if (essay) card.append(fold("Your response", essay));
     if (polished) {
       const text = h("p", { className: "polished" }, polished);
       card.append(h("details", { open: true }, h("summary", {}, "Polished version"), text));
@@ -1196,6 +1244,27 @@ RULES:
         model.value = current.model;
         error.textContent = "";
         element.showModal();
+      }
+    };
+  }
+
+  // ../../extension/src/shared/confirmDialog.js
+  function confirmDialog({ title, text, confirm }) {
+    const form = h(
+      "form",
+      { method: "dialog", className: "row" },
+      h("button", { value: "keep", autofocus: true }, "Keep it"),
+      h("button", { value: "confirm", className: "danger" }, confirm)
+    );
+    const element = h("dialog", { ariaLabel: title }, h("h1", {}, title), h("p", {}, text), form);
+    return {
+      element,
+      ask() {
+        element.showModal();
+        return new Promise((resolve) => {
+          form.onsubmit = (event) => resolve(event.submitter.value === "confirm");
+          element.oncancel = () => resolve(false);
+        });
       }
     };
   }
@@ -1493,15 +1562,15 @@ Question: ${question}` },
     const evaluation = await evaluateSpeaking(config, recording.question, audio);
     return { number: recording.number, question: recording.question, driveUrl, ...evaluation };
   }
-  function keepGraded({ dispatch, state }, answers) {
+  async function keepGraded(platform, { dispatch, state }, answers) {
     dispatch(
       "QUEUE_SAVE",
       formatSpeakingBlock({ title: state.title, introduction: state.prompt, answers })
     );
-    dispatch("GRADED", {
-      numbers: answers.map((a) => a.number),
-      results: answers.map((a) => ({ label: `Question ${a.number}`, ...a }))
-    });
+    const time = localTime();
+    const results = answers.map((a) => ({ label: `Question ${a.number}`, time, ...a }));
+    dispatch("GRADED", { numbers: answers.map((a) => a.number), results });
+    await addResults(platform, state.recordId, results);
   }
   async function gradeRecordings(ctx) {
     const { platform, store, save } = ctx;
@@ -1517,7 +1586,7 @@ Question: ${question}` },
     const settled = await Promise.allSettled(todo.map((r) => gradeOne(ctx, config, r)));
     const answers = settled.filter((r) => r.status === "fulfilled").map((r) => r.value);
     const failed = settled.filter((r) => r.status === "rejected");
-    if (answers.length) keepGraded(store, answers);
+    if (answers.length) await keepGraded(platform, store, answers);
     if (failed.length) {
       store.dispatch(
         "FAIL",
@@ -1618,12 +1687,14 @@ ${essay}
       return;
     }
     store.dispatch("SCORE_START");
-    const { type, prompt, essay, attempt } = store.state;
+    const { type, prompt, essay, attempt, recordId } = store.state;
     try {
       const config = await geminiConfig(platform);
       const evaluation = await evaluateEssay(config, type, prompt, essay);
+      const result = { label: `Attempt ${attempt}`, time: localTime(), essay, ...evaluation };
+      await addResults(platform, recordId, [result]);
       store.dispatch("QUEUE_SAVE", formatScoreBlock({ essay, attempt, ...evaluation }));
-      store.dispatch("SCORE_DONE", [{ label: `Attempt ${attempt}`, ...evaluation }]);
+      store.dispatch("SCORE_DONE", [result]);
     } catch (e) {
       const gradingFailedReason = errorMessage(e);
       store.dispatch(
@@ -1803,14 +1874,26 @@ ${interviewerStyles}`;
       store.dispatch("SAVE_FAIL", `Copy failed: ${errorMessage(e)}`);
     }
   }
-  function createScreens(ctx, openSettings) {
+  function createQuestionList(ctx, confirmDelete) {
+    const { platform, store } = ctx;
+    return questionList(() => readHistory(platform), {
+      onPractice: (record) => practiceAgain(ctx, record),
+      onView: (record) => viewRecords(ctx, record),
+      async onDelete({ id, title }) {
+        if (!await confirmDelete()) return;
+        await removeQuestion(platform, id);
+        store.dispatch("SET_STATUS", `Deleted “${title}”.`);
+      }
+    });
+  }
+  function createScreens(ctx, questions, openSettings) {
     const { store, platform, confirmDiscard } = ctx;
     const begin = () => store.state.type === "Speaking" ? runInterview(ctx) : store.dispatch("BEGIN");
     const onLeave = async () => {
       if (!hasUnfinishedWork(store.state) || await confirmDiscard()) store.dispatch("LEAVE");
     };
     return {
-      home: homeScreen(store.state.type, {
+      home: homeScreen(store.state.type, questions, {
         async onGenerate(type) {
           if ((await readSettings(platform)).key) await startGenerated(ctx, type);
           else await openSettings();
@@ -1847,16 +1930,26 @@ ${interviewerStyles}`;
   }
   async function mountApp(host, platform, onClose) {
     const store = await createStore(platform);
-    const discard = discardDialog();
+    const discard = confirmDialog({
+      title: "Discard your current answer?",
+      text: "It has not been scored or saved to Google Docs.",
+      confirm: "Discard"
+    });
+    const remove = confirmDialog({
+      title: "Delete this question and its records?",
+      text: "They disappear from Tofia. What is already in Google Docs stays there.",
+      confirm: "Delete"
+    });
     const settings = settingsDialog(platform);
     const ctx = { platform, store, save: createSaver(store, platform), confirmDiscard: discard.ask };
-    const screens = createScreens(ctx, settings.open);
+    const screens = createScreens(ctx, createQuestionList(ctx, remove.ask), settings.open);
     const messages = notices({ onRetrySave: ctx.save, onCopyUnsaved: () => copyUnsaved(store) });
     const doc = docPanel();
     const bottom = footer(doc.toggle, { onSettings: settings.open, onClose });
     const views = Object.values(screens).map((s2) => s2.element);
     const area = h("div", { className: "screens" }, ...views, doc.element);
-    attachShadow(host, area, messages.element, bottom.element, discard.element, settings.element);
+    const dialogs = [discard.element, remove.element, settings.element];
+    attachShadow(host, area, messages.element, bottom.element, ...dialogs);
     store.subscribe(screenSwitcher(screens));
     store.subscribe(doc.update);
     store.subscribe(messages.update);

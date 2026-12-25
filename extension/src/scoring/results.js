@@ -10,16 +10,20 @@ function errorItem({ type, incorrect, suggestion, explanation }) {
   );
 }
 
-function resultCard({ label, score, feedback, polished, errors, transcript }) {
+const fold = (title, text) =>
+  h("details", {}, h("summary", {}, title), h("p", { className: "polished" }, text));
+
+function resultCard({ label, time, score, feedback, polished, errors, question, transcript, essay }) {
   const card = h(
     "article",
     { className: "card stack" },
     h("h3", {}, `${label}: ${score} / 5`),
+    h("small", {}, time ?? ""),
     h("p", {}, feedback),
   );
-  if (transcript) {
-    card.append(h("details", {}, h("summary", {}, "Transcript"), h("p", {}, transcript)));
-  }
+  if (question) card.append(fold("Question", question));
+  if (transcript) card.append(fold("Transcript", transcript));
+  if (essay) card.append(fold("Your response", essay));
   if (polished) {
     const text = h("p", { className: "polished" }, polished);
     card.append(h("details", { open: true }, h("summary", {}, "Polished version"), text));

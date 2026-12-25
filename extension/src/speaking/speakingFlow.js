@@ -2,6 +2,7 @@ import { savesToDrive } from "../drive/driveOption.js";
 import { uploadRecording } from "../drive/uploadRecording.js";
 import { evaluateSpeaking } from "./evaluateSpeaking.js";
 import { hasUngradedRecordings } from "../app/practiceState.js";
+import { addResults } from "../history/history.js";
 import { formatSpeakingBlock } from "../saving/sessionBlock.js";
 import { localTime, TIMER_SECONDS } from "../shared/timers.js";
 import { blobToInlineData, recordAnswer, speak } from "./audio.js";
@@ -79,15 +80,15 @@ async function gradeOne(ctx, config, recording) {
   return { number: recording.number, question: recording.question, driveUrl, ...evaluation };
 }
 
-function keepGraded({ dispatch, state }, answers) {
+async function keepGraded(platform, { dispatch, state }, answers) {
   dispatch(
     "QUEUE_SAVE",
     formatSpeakingBlock({ title: state.title, introduction: state.prompt, answers }),
   );
-  dispatch("GRADED", {
-    numbers: answers.map((a) => a.number),
-    results: answers.map((a) => ({ label: `Question ${a.number}`, ...a })),
-  });
+  const time = localTime();
+  const results = answers.map((a) => ({ label: `Question ${a.number}`, time, ...a }));
+  dispatch("GRADED", { numbers: answers.map((a) => a.number), results });
+  await addResults(platform, state.recordId, results);
 }
 
 /** Grades what is not graded yet. Failed answers keep their recording for a retry. */
@@ -106,7 +107,7 @@ export async function gradeRecordings(ctx) {
   const answers = settled.filter((r) => r.status === "fulfilled").map((r) => r.value);
   const failed = settled.filter((r) => r.status === "rejected");
 
-  if (answers.length) keepGraded(store, answers);
+  if (answers.length) await keepGraded(platform, store, answers);
   if (failed.length) {
     store.dispatch(
       "FAIL",

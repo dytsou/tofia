@@ -1,4 +1,5 @@
 import { errorMessage } from "../app/store.js";
+import { addQuestion } from "../history/history.js";
 import { formatPromptBlock } from "../saving/sessionBlock.js";
 import { geminiConfig } from "../settings/settings.js";
 import { localTime } from "../shared/timers.js";
@@ -17,14 +18,15 @@ async function startSession({ platform, store, save }, type, getQuestion) {
     if (platform.openPracticeTab) {
       doc = await platform.openPracticeTab(doc, `${localTime()} ${type}: ${question.title}`);
     }
-    store.dispatch("GENERATE_OK", { ...question, type, doc });
+    // Kept from here on, even if it is never practiced.
+    store.dispatch("OPEN_QUESTION", await addQuestion(platform, { ...question, type, doc }));
   } catch (e) {
     store.dispatch("FAIL", errorMessage(e));
     return;
   }
-  // Speaking questions are saved with the answers: the Doc is visible during the interview.
-  if (type === "Speaking") return;
-  store.dispatch("QUEUE_SAVE", formatPromptBlock({ ...store.state, content: store.state.prompt }));
+  const { title, prompt, questions } = store.state;
+  const content = [prompt, ...questions].join("\n\n");
+  store.dispatch("QUEUE_SAVE", formatPromptBlock({ type, title, content }));
   await save();
 }
 

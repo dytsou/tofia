@@ -6,14 +6,17 @@ import { recordingLine } from "./recordingLink.js";
  * Every block carries its own Time line, which the userscript uses to confirm the save.
  */
 
-const SESSION_HEADER = "=== TOEFL Writing Session ===";
+/** With milliseconds: two blocks with the same time would count as one that is already saved. */
+const blockTime = () => `${localTime()}.${String(Date.now() % 1000).padStart(3, "0")}`;
+
+const SESSION_HEADER = "=== TOEFL Practice ===";
 
 /**
  * @param {{ type: string, title: string, content: string, timestamp?: string }} session
  * @returns {string}
  */
 export function formatPromptBlock(session) {
-  const ts = session.timestamp ?? localTime();
+  const ts = session.timestamp ?? blockTime();
   return [
     SESSION_HEADER,
     `Type: ${session.type}`,
@@ -44,7 +47,7 @@ export function formatPromptBlock(session) {
 export function formatScoreBlock(result) {
   const heading =
     result.attempt > 1 ? `## Essay (attempt ${result.attempt})` : "## Essay";
-  const time = `Time: ${result.timestamp ?? localTime()}`;
+  const time = `Time: ${result.timestamp ?? blockTime()}`;
   const lines = ["", heading, time, "", result.essay ?? "", ""];
 
   if (result.gradingFailed) {
@@ -66,7 +69,7 @@ export function formatScoreBlock(result) {
 export function formatSpeakingBlock(session) {
   const lines = [
     "=== TOEFL Speaking Session ===",
-    `Time: ${session.timestamp ?? localTime()}`,
+    `Time: ${session.timestamp ?? blockTime()}`,
     `Title: ${session.title}`,
     "",
     session.introduction,

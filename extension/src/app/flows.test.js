@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createSaver } from "../saving/saver.js";
 import { createStore } from "./store.js";
+import { readHistory, removeQuestion } from "../history/history.js";
+import { practiceAgain, viewRecords } from "../history/openRecord.js";
 import { startCustom } from "../question/startSession.js";
 import { scoreEssay } from "../writing/scoreEssay.js";
 
@@ -74,5 +76,49 @@ describe("writing flow", () => {
     await Promise.all([save(), save()]);
     assert.equal(written.length, 1);
     assert.equal(reopened.state.saveError, "");
+  });
+});
+
+describe("history", () => {
+  const gemini = () => geminiReply({ score: 4, feedback: "Good", errors: [] });
+
+  it("keeps a question from the moment it is opened, Speaking included", async () => {
+    const { ctx, platform, written } = await setup();
+    await startCustom(ctx, "Speaking", "Hi\n\nQ1\n\nQ2\n\nQ3\n\nQ4");
+    const [record] = await readHistory(platform);
+    assert.deepEqual(record.questions, ["Q1", "Q2", "Q3", "Q4"]);
+    assert.deepEqual(record.results, []);
+    assert.match(written[0], /Hi\n\nQ1\n\nQ2/);
+  });
+
+  it("practices an old question again and adds to its records", async () => {
+    const { ctx, store, platform, written } = await setup({ gemini });
+    await startCustom(ctx, "Email", "First question");
+    store.dispatch("SET_ESSAY", "One");
+    await scoreEssay(ctx);
+    await startCustom(ctx, "Academic", "Second question");
+
+    const [, first] = await readHistory(platform);
+    await practiceAgain(ctx, first);
+    assert.equal(store.state.prompt, "First question");
+    assert.equal(store.state.essay, "");
+    store.dispatch("SET_ESSAY", "Two");
+    await scoreEssay(ctx);
+    assert.match(written.at(-1), /attempt 2[\s\S]*Two/);
+
+    const [second, again] = await readHistory(platform);
+    assert.deepEqual(again.results.map((r) => [r.label, r.essay]), [
+      ["Attempt 1", "One"],
+      ["Attempt 2", "Two"],
+    ]);
+    assert.deepEqual(second.results, []);
+
+    await viewRecords(ctx, again);
+    assert.equal(store.state.phase, "scored");
+    assert.equal(store.state.results.length, 2);
+    assert.equal(store.state.essay, "Two");
+
+    await removeQuestion(platform, again.id);
+    assert.deepEqual((await readHistory(platform)).map((r) => r.id), [second.id]);
   });
 });

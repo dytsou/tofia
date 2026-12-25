@@ -3,9 +3,10 @@
  * @typedef {"idle"|"generating"|"ready"|"practicing"|"recording"|"scoring"|"scored"} Phase
  * @typedef {import("./store.js").DocTarget} DocTarget
  * @typedef {{ number: number, question: string, blob: Blob, graded: boolean, driveUrl?: string }} Recording
- * @typedef {{ label: string, score: number, feedback: string, polished: string, errors: object[], transcript?: string }} Result
+ * @typedef {{ label: string, time: string, essay?: string, score: number, feedback: string, polished: string, errors: object[], transcript?: string }} Result
  * @typedef {{
  *   phase: Phase,
+ *   recordId: string,
  *   type: import("../question/questionPrompts.js").QuestionType,
  *   title: string,
  *   prompt: string,
@@ -31,6 +32,7 @@ import { softDecrement, timerSecondsForType } from "../shared/timers.js";
 export function initialState() {
   return {
     phase: "idle",
+    recordId: "",
     type: "Email",
     title: "",
     prompt: "",
@@ -78,10 +80,12 @@ function restore(state, saved) {
   };
 }
 
-function openQuestion(state, { type, title, content, questions, doc }) {
+function openQuestion(state, { id, type, title, content, questions, doc, results }) {
   return {
     ...initialState(),
     phase: "ready",
+    recordId: id,
+    attempt: results.length,
     type,
     title,
     prompt: content,
@@ -113,7 +117,14 @@ const handlers = {
     status: "Preparing your question…",
     error: "",
   }),
-  GENERATE_OK: openQuestion,
+  OPEN_QUESTION: openQuestion,
+  /** Shows the graded answers. Revising goes on from the last one. */
+  OPEN_RECORDS: (s, record) => ({
+    ...openQuestion(s, record),
+    phase: "scored",
+    results: record.results,
+    essay: record.results.at(-1).essay ?? "",
+  }),
   TICK: (s) =>
     s.phase === "practicing" && s.type !== "Speaking"
       ? { ...s, timerRemaining: softDecrement(s.timerRemaining) }

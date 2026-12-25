@@ -61,7 +61,7 @@ describe("sessionBlock", () => {
   it("labels a revised attempt", () => {
     const text = formatScoreBlock({ essay: "Body", attempt: 2, score: 4 });
     assert.match(text, /## Essay \(attempt 2\)/);
-    assert.match(text, /^Time: \d{4}-/m);
+    assert.match(text, /^Time: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/m);
   });
 
   it("formats speaking answers", () => {
