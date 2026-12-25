@@ -84,6 +84,8 @@ export function TypingStatsPanel() {
     return <div className="empty-state">{loadError}</div>;
   }
 
+  const hasFilteredRows = filteredRows.length > 0;
+
   return (
     <div className="analytics-page">
       <div className="analytics-header">
@@ -104,7 +106,7 @@ export function TypingStatsPanel() {
         </div>
       </div>
 
-      {rows.length === 0 ? (
+      {rows.length === 0 && (
         <div className="empty-state analytics-empty">
           <Keyboard size={40} className="text-primary mb-4" />
           <p>No typing sessions yet — complete a practice and SAVE &amp; GRADE.</p>
@@ -112,9 +114,11 @@ export function TypingStatsPanel() {
             Go to Writing Dashboard
           </Link>
         </div>
-      ) : filteredRows.length === 0 ? (
+      )}
+      {rows.length > 0 && !hasFilteredRows && (
         <div className="empty-state">No {typeFilter} sessions yet.</div>
-      ) : (
+      )}
+      {hasFilteredRows && (
         <>
           <div className="analytics-summary-grid">
             <div className="card analytics-summary-card">

@@ -63,7 +63,7 @@ function assertDocIsOpen(doc) {
  * @param {string} text a session block, which always has a unique Time line
  */
 export async function pasteIntoDoc(fetch, doc, text, interval = CHECK_INTERVAL_MS) {
-  const [marker] = text.match(/^Time: .+$/m);
+  const [marker] = /^Time: .+$/m.exec(text);
   // On a retry the earlier paste may have landed after all.
   if (await docContains(fetch, doc, marker)) return;
   assertDocIsOpen(doc);

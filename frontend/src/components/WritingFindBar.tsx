@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { highlightSnippet } from "../lib/writingSearchSnippet";
+import { withOffsets } from "../lib/segmentOffsets";
 import { navigateToWritingMatch } from "../lib/navigateToWritingMatch";
 import type { WritingSearchMatch } from "../types/writingSearch";
 
@@ -37,7 +38,7 @@ export function WritingFindBar({
   onActiveMatchChange,
   onNavigateToMatch,
   onExpandResults,
-}: WritingFindBarProps) {
+}: Readonly<WritingFindBarProps>) {
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const activeRowRef = useRef<HTMLButtonElement>(null);
@@ -184,11 +185,11 @@ export function WritingFindBar({
                   <span>{match.revisionLabel}</span>
                 </div>
                 <p className="writing-find-result-snippet">
-                  {segments.map((segment, segmentIndex) =>
+                  {withOffsets(segments).map(({ segment, offset }) =>
                     segment.highlighted ? (
-                      <mark key={segmentIndex}>{segment.text}</mark>
+                      <mark key={offset}>{segment.text}</mark>
                     ) : (
-                      <span key={segmentIndex}>{segment.text}</span>
+                      <span key={offset}>{segment.text}</span>
                     ),
                   )}
                 </p>

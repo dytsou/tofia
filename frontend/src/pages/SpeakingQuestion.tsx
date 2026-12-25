@@ -97,7 +97,7 @@ const SpeakingQuestionPage = () => {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [id]);
 
   useEffect(() => {

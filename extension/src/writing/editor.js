@@ -9,21 +9,27 @@ import { countWords } from "./wordCount.js";
  */
 function editButtons(essay) {
   let clipboard = "";
-  // execCommand is deprecated, but nothing else keeps the browser's undo history.
+  const edit = (command, text) =>
+    // Deprecated, but nothing else keeps the browser's undo history.
+    document.execCommand(command, false, text); // NOSONAR
   const actions = {
     Cut() {
       const selected = essay.value.slice(essay.selectionStart, essay.selectionEnd);
       if (!selected) return;
       clipboard = selected;
-      document.execCommand("delete");
+      edit("delete");
     },
-    Paste: () => clipboard && document.execCommand("insertText", false, clipboard),
-    Undo: () => document.execCommand("undo"),
-    Redo: () => document.execCommand("redo"),
+    Paste: () => clipboard && edit("insertText", clipboard),
+    Undo: () => edit("undo"),
+    Redo: () => edit("redo"),
   };
-  return Object.entries(actions).map(([name, action]) =>
-    h("button", { type: "button", onClick: () => (essay.focus(), action()) }, name),
-  );
+  return Object.entries(actions).map(([name, action]) => {
+    const onClick = () => {
+      essay.focus();
+      action();
+    };
+    return h("button", { type: "button", onClick }, name);
+  });
 }
 
 /** To and Subject as in the test: given by the question, not editable. */

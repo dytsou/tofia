@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npm install --global pnpm@11.9.0
+      - run: npm install --global --ignore-scripts pnpm@11.9.0
       - run: pnpm install --frozen-lockfile --filter gdocs-writing-practice
       - run: pnpm --filter tofia-extension --filter gdocs-writing-practice test
       - name: Check that the committed userscript is up to date

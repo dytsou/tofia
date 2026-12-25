@@ -28,4 +28,8 @@ async function cleanup() {
   }
 }
 
-cleanup().finally(() => prisma.$disconnect());
+try {
+  await cleanup();
+} finally {
+  await prisma.$disconnect();
+}

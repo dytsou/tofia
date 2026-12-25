@@ -111,9 +111,13 @@ export function recordPaste(session: TypingSession, atMs: number) {
 
 export function recordWordCount(session: TypingSession, wordCount: number, atMs: number) {
   session.wordCount = wordCount;
-  if (session.lastEventAt === null) {
-    session.lastEventAt = atMs;
-  }
+  session.lastEventAt ??= atMs;
+}
+
+/** Typing with n pauses has at least n + 1 bursts. */
+function minimumBursts({ pauseCount, keystrokeCount }: TypingSession): number {
+  if (pauseCount > 0) return pauseCount + 1;
+  return keystrokeCount > 0 ? 1 : 0;
 }
 
 function stdDev(values: number[]): number {
@@ -214,7 +218,7 @@ export function buildSnapshot(session: TypingSession, now: NowFn): TypingStatsPa
     activeSeconds,
     totalSeconds,
     pauseCount: session.pauseCount,
-    burstCount: Math.max(session.bursts.length, session.pauseCount > 0 ? session.pauseCount + 1 : session.keystrokeCount > 0 ? 1 : 0),
+    burstCount: Math.max(session.bursts.length, minimumBursts(session)),
     keystrokeCount: session.keystrokeCount,
     backspaceCount: session.backspaceCount,
     wordCount: session.wordCount,

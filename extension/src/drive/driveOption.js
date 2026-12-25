@@ -21,6 +21,9 @@ export function driveOption(platform) {
   let busy = false;
   const refresh = () => (box.disabled = connecting || busy);
 
+  const showFailure = (e) =>
+    message.replaceChildren(`Google Drive is not connected. ${errorMessage(e)}`);
+
   async function toggle() {
     const wanted = box.checked;
     connecting = true;
@@ -32,14 +35,16 @@ export function driveOption(platform) {
       message.replaceChildren(wanted ? "Google Drive is connected." : "");
     } catch (e) {
       box.checked = false;
-      message.replaceChildren(`Google Drive is not connected. ${errorMessage(e)}`);
+      showFailure(e);
     }
     connecting = false;
     refresh();
   }
 
   box.addEventListener("change", toggle);
-  savesToDrive(platform).then((on) => (box.checked = on));
+  savesToDrive(platform)
+    .then((on) => (box.checked = on))
+    .catch(showFailure);
   const help = "Each graded answer in the Doc links to its recording. The files stay private to you.";
   return {
     available: Boolean(platform.drive),

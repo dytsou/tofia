@@ -205,6 +205,7 @@
     let connecting = false;
     let busy = false;
     const refresh = () => box.disabled = connecting || busy;
+    const showFailure = (e) => message.replaceChildren(`Google Drive is not connected. ${errorMessage(e)}`);
     async function toggle() {
       const wanted = box.checked;
       connecting = true;
@@ -216,13 +217,13 @@
         message.replaceChildren(wanted ? "Google Drive is connected." : "");
       } catch (e) {
         box.checked = false;
-        message.replaceChildren(`Google Drive is not connected. ${errorMessage(e)}`);
+        showFailure(e);
       }
       connecting = false;
       refresh();
     }
     box.addEventListener("change", toggle);
-    savesToDrive(platform).then((on) => box.checked = on);
+    savesToDrive(platform).then((on) => box.checked = on).catch(showFailure);
     const help = "Each graded answer in the Doc links to its recording. The files stay private to you.";
     return {
       available: Boolean(platform.drive),
@@ -293,9 +294,7 @@
     const time = `Time: ${result.timestamp ?? (/* @__PURE__ */ new Date()).toISOString()}`;
     const lines = ["", heading, time, "", result.essay ?? "", ""];
     if (result.gradingFailed) {
-      lines.push("## GRADING FAILED");
-      lines.push(result.gradingFailedReason || "Evaluation failed.");
-      lines.push("");
+      lines.push("## GRADING FAILED", result.gradingFailedReason || "Evaluation failed.", "");
       return lines.join("\n");
     }
     lines.push(...evaluationLines(result));
@@ -313,8 +312,12 @@
     for (const answer of session.answers) {
       lines.push(`## Question ${answer.number}`, answer.question, "");
       if (answer.driveUrl) lines.push(recordingLine(answer.driveUrl), "");
-      lines.push("## Transcript", answer.transcript || "(no speech recognized)", "");
-      lines.push(...evaluationLines(answer));
+      lines.push(
+        "## Transcript",
+        answer.transcript || "(no speech recognized)",
+        "",
+        ...evaluationLines(answer)
+      );
     }
     return lines.join("\n");
   }
@@ -349,14 +352,14 @@
 
   // ../../extension/src/gemini/jsonExtract.js
   function extractJsonObjectText(text) {
-    const cleaned = String(text ?? "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
-    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    if (start === -1 || end < start) {
       throw new Error(
-        `Failed to parse AI response as JSON. Response: ${String(text).slice(0, 300)}`
+        `Failed to parse AI response as JSON. Response: ${text.slice(0, 300)}`
       );
     }
-    return jsonMatch[0];
+    return text.slice(start, end + 1);
   }
   function parseJsonObject(text) {
     return JSON.parse(extractJsonObjectText(text));
@@ -450,18 +453,21 @@ Subject: ${oneLine(subject)}
 
 ${body2}`;
   }
+  var valueOf = (line2 = "", name) => line2.toLowerCase().startsWith(name) ? line2.slice(name.length).trim() : "";
   function splitEmailPrompt(prompt) {
-    const match = prompt.match(/^To:[ \t]*(\S.*)\n+Subject:[ \t]*(\S.*)\n+([^]+)$/i);
-    if (!match) return { to: "", subject: "", body: prompt };
-    const [, to, subject, body2] = match;
-    return { to, subject, body: body2 };
+    const [toLine, ...rest] = prompt.split("\n");
+    const subjectAt = rest.findIndex((line2) => line2.trim());
+    const to = valueOf(toLine, "to:");
+    const subject = valueOf(rest[subjectAt], "subject:");
+    const body2 = rest.slice(subjectAt + 1).join("\n").trim();
+    return to && subject && body2 ? { to, subject, body: body2 } : { to: "", subject: "", body: prompt };
   }
 
   // ../../extension/src/question/questionPrompts.js
-  var GENERATE_SYSTEM_PROMPT = `
+  var GENERATE_SYSTEM_PROMPT = String.raw`
 You are a senior TOEFL test developer specialized in English for Academic Purposes (EAP). Your goal is to generate a realistic writing prompt.
 Return one valid JSON object only. Do not include markdown fences, commentary, or text outside the JSON object.
-The JSON must be parseable by JSON.parse. Escape all newline characters inside string values as \\n.
+The JSON must be parseable by JSON.parse. Escape all newline characters inside string values as \n.
 
 JSON STRUCTURE:
 {
@@ -484,7 +490,7 @@ TASK SPECIFICATIONS:
   - Tone: Academic yet conversational.
 
 CONTENT FORMATTING:
-Use double line breaks (\\n\\n) to clearly separate:
+Use double line breaks (\n\n) to clearly separate:
 - The general instructions.
 - The professor's post (for Academic).
 - The individual student viewpoints (for Academic).
@@ -988,20 +994,28 @@ RULES:
   // ../../extension/src/writing/editor.js
   function editButtons(essay) {
     let clipboard = "";
+    const edit = (command, text) => (
+      // Deprecated, but nothing else keeps the browser's undo history.
+      document.execCommand(command, false, text)
+    );
     const actions = {
       Cut() {
         const selected = essay.value.slice(essay.selectionStart, essay.selectionEnd);
         if (!selected) return;
         clipboard = selected;
-        document.execCommand("delete");
+        edit("delete");
       },
-      Paste: () => clipboard && document.execCommand("insertText", false, clipboard),
-      Undo: () => document.execCommand("undo"),
-      Redo: () => document.execCommand("redo")
+      Paste: () => clipboard && edit("insertText", clipboard),
+      Undo: () => edit("undo"),
+      Redo: () => edit("redo")
     };
-    return Object.entries(actions).map(
-      ([name, action]) => h("button", { type: "button", onClick: () => (essay.focus(), action()) }, name)
-    );
+    return Object.entries(actions).map(([name, action]) => {
+      const onClick = () => {
+        essay.focus();
+        action();
+      };
+      return h("button", { type: "button", onClick }, name);
+    });
   }
   function emailHeader() {
     const to = h("dd");
@@ -1348,7 +1362,7 @@ Question: ${question}` },
       const reader = new FileReader();
       reader.onload = () => resolve({
         mimeType: blob.type.split(";")[0],
-        data: String(reader.result).split(",")[1]
+        data: reader.result.split(",")[1]
       });
       reader.onerror = () => reject(new Error("Failed to read the recording"));
       reader.readAsDataURL(blob);
@@ -1833,7 +1847,7 @@ ${text}`);
     }
   }
   async function pasteIntoDoc(fetch, doc, text, interval = CHECK_INTERVAL_MS) {
-    const [marker] = text.match(/^Time: .+$/m);
+    const [marker] = /^Time: .+$/m.exec(text);
     if (await docContains(fetch, doc, marker)) return;
     assertDocIsOpen(doc);
     pasteAtEnd(text);

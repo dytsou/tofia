@@ -17,7 +17,6 @@ function copyTextareaMirrorStyles(
   mirror.style.border = style.border;
   mirror.style.tabSize = style.tabSize;
   mirror.style.whiteSpace = "pre-wrap";
-  mirror.style.wordWrap = "break-word";
   mirror.style.overflowWrap = "break-word";
 }
 
@@ -43,7 +42,7 @@ export function measureTextareaOffsetTop(
 
   doc.body.appendChild(mirror);
   const top = marker.offsetTop;
-  doc.body.removeChild(mirror);
+  mirror.remove();
   return top;
 }
 

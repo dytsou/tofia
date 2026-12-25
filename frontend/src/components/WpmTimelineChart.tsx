@@ -13,7 +13,7 @@ interface WpmTimelineChartProps {
   title?: string;
 }
 
-export function WpmTimelineChart({ timeline, title = 'WPM over time' }: WpmTimelineChartProps) {
+export function WpmTimelineChart({ timeline, title = 'WPM over time' }: Readonly<WpmTimelineChartProps>) {
   const chartId = 'wpm-timeline-chart';
 
   if (timeline.length === 0) {

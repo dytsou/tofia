@@ -8,7 +8,8 @@ import {
   Play,
   Sparkles,
 } from "lucide-react";
-import { api, toPublicUrl } from "../api";
+import { api } from "../api";
+import { RecordingPlayer } from "../components/RecordingPlayer";
 
 interface SpeakingQuestion {
   id: number;
@@ -94,6 +95,127 @@ const getPromptText = (question: SpeakingQuestion, partIndex: number) => {
   }
 };
 
+type AnswerReviewProps = Readonly<{
+  part: SpeakingPartResult;
+  onReplay: (partIndex: number) => void;
+}>;
+
+function AnswerReview({ part, onReplay }: AnswerReviewProps) {
+  return (
+    <article className="review-part-card">
+      <div className="review-part-header">
+        <div>
+          <p className="session-label">
+            {part.partIndex === 0
+              ? "Introduction"
+              : `Question ${part.partIndex}`}
+          </p>
+          <p className="session-date">
+            Saved {new Date(part.createdAt).toLocaleString()}
+          </p>
+        </div>
+        <button
+          className="speech-play-button small"
+          onClick={() => onReplay(part.partIndex)}
+        >
+          <Play size={14} />
+          Replay prompt
+        </button>
+      </div>
+      <RecordingPlayer audioPath={part.audioPath} transcript={part.transcript} />
+      <p className="review-transcript-label">Transcript</p>
+      <p className="review-transcript">
+        {part.transcript || "No transcript available."}
+      </p>
+      {part.feedback && (
+        <div className="speaking-feedback">{part.feedback}</div>
+      )}
+      {part.errorLogs.length > 0 ? (
+        <div className="speaking-errors">
+          {part.errorLogs.map((error) => (
+            <div key={error.id} className="speaking-error-card">
+              <div className="edit-card-topline">
+                <span className="error-type-badge">
+                  {error.errorType}
+                </span>
+              </div>
+              <div className="edit-comparison">
+                <span className="edit-incorrect">
+                  {error.incorrect}
+                </span>
+                <ArrowRight size={17} className="edit-arrow" />
+                <span className="edit-suggestion">
+                  {error.suggestion}
+                </span>
+              </div>
+              {error.explanation && (
+                <p className="edit-explanation">{error.explanation}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="empty-state compact">No errors detected.</div>
+      )}
+    </article>
+  );
+}
+
+type PracticeSidebarProps = Readonly<{
+  questionId: number;
+  countdown: number;
+  isStarting: boolean;
+  isRunning: boolean;
+  isSinglePart: boolean;
+  saveError: string;
+  onStart: () => void;
+}>;
+
+function PracticeSidebar({
+  questionId,
+  countdown,
+  isStarting,
+  isRunning,
+  isSinglePart,
+  saveError,
+  onStart,
+}: PracticeSidebarProps) {
+  return (
+    <aside className="card practice-sidebar">
+      <div className="practice-timer-box">
+        <span className="practice-status-label">Recording timer </span>
+        <strong>{countdown > 0 ? `${countdown}s` : "--"}</strong>
+      </div>
+      <div className="practice-actions-stack">
+        <button
+          className="btn-cta w-full"
+          onClick={onStart}
+          disabled={isStarting || isRunning}
+        >
+          {isStarting ? (
+            <Loader2 className="animate-spin" size={18} />
+          ) : (
+            <Mic size={18} />
+          )}
+          Start Practice
+        </button>
+        <Link to={`/speaking/${questionId}`}>
+          <button className="btn-primary w-full">Back to Topic</button>
+        </Link>
+      </div>
+      <div className="practice-note-box">
+        <AlertTriangle size={16} />
+        <p>
+          {isSinglePart
+            ? "This run records only one question."
+            : "This run will auto-advance after each prompt and save every answer."}
+        </p>
+      </div>
+      {saveError && <div className="save-error">{saveError}</div>}
+    </aside>
+  );
+}
+
 const SpeakingPractice = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
@@ -135,7 +257,7 @@ const SpeakingPractice = () => {
       }
     };
 
-    loadQuestion();
+    void loadQuestion();
   }, [id]);
 
   useEffect(() => {
@@ -249,7 +371,7 @@ const SpeakingPractice = () => {
         let remaining = 45;
         countdownTimerRef.current = window.setInterval(() => {
           remaining -= 1;
-          setCountdown(remaining > 0 ? remaining : 0);
+          setCountdown(Math.max(remaining, 0));
         }, 1000);
         stopTimerRef.current = window.setTimeout(() => {
           if (recorder.state !== "inactive") {
@@ -260,6 +382,30 @@ const SpeakingPractice = () => {
     );
 
     return finishedPart;
+  };
+
+  const recordStep = async (sessionId: number, step: FlowStep) => {
+    const mimeType = getSupportedAudioMimeType();
+    if (
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      throw new Error("This browser does not support audio recording");
+    }
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+    });
+    streamRef.current = stream;
+    const recorder = mimeType
+      ? new MediaRecorder(stream, { mimeType })
+      : new MediaRecorder(stream);
+    recorderRef.current = recorder;
+    chunkRef.current = [];
+
+    const partPromise = stopRecording(sessionId, step.partIndex);
+    await wait(45000);
+    return partPromise;
   };
 
   const startPractice = async () => {
@@ -291,27 +437,7 @@ const SpeakingPractice = () => {
 
         if (step.record) {
           setCurrentMessage(`Recording ${step.label}...`);
-          const mimeType = getSupportedAudioMimeType();
-          if (
-            !navigator.mediaDevices?.getUserMedia ||
-            typeof MediaRecorder === "undefined"
-          ) {
-            throw new Error("This browser does not support audio recording");
-          }
-
-          const stream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
-          });
-          streamRef.current = stream;
-          const recorder = mimeType
-            ? new MediaRecorder(stream, { mimeType })
-            : new MediaRecorder(stream);
-          recorderRef.current = recorder;
-          chunkRef.current = [];
-
-          const partPromise = stopRecording(sessionId, step.partIndex);
-          await wait(45000);
-          const finishedPart = await partPromise;
+          const finishedPart = await recordStep(sessionId, step);
           setResults((prev) => [...prev, finishedPart.part]);
           setCurrentMessage(`${step.label} saved`);
           await wait(1000);
@@ -388,66 +514,7 @@ const SpeakingPractice = () => {
           </div>
           <div className="review-grid">
             {results.map((part) => (
-              <article key={part.id} className="review-part-card">
-                <div className="review-part-header">
-                  <div>
-                    <p className="session-label">
-                      {part.partIndex === 0
-                        ? "Introduction"
-                        : `Question ${part.partIndex}`}
-                    </p>
-                    <p className="session-date">
-                      Saved {new Date(part.createdAt).toLocaleString()}
-                    </p>
-                  </div>
-                  <button
-                    className="speech-play-button small"
-                    onClick={() => replayPrompt(part.partIndex)}
-                  >
-                    <Play size={14} />
-                    Replay prompt
-                  </button>
-                </div>
-                <audio
-                  className="speaking-audio"
-                  controls
-                  src={toPublicUrl(part.audioPath)}
-                />
-                <p className="review-transcript-label">Transcript</p>
-                <p className="review-transcript">
-                  {part.transcript || "No transcript available."}
-                </p>
-                {part.feedback && (
-                  <div className="speaking-feedback">{part.feedback}</div>
-                )}
-                {part.errorLogs.length > 0 ? (
-                  <div className="speaking-errors">
-                    {part.errorLogs.map((error) => (
-                      <div key={error.id} className="speaking-error-card">
-                        <div className="edit-card-topline">
-                          <span className="error-type-badge">
-                            {error.errorType}
-                          </span>
-                        </div>
-                        <div className="edit-comparison">
-                          <span className="edit-incorrect">
-                            {error.incorrect}
-                          </span>
-                          <ArrowRight size={17} className="edit-arrow" />
-                          <span className="edit-suggestion">
-                            {error.suggestion}
-                          </span>
-                        </div>
-                        {error.explanation && (
-                          <p className="edit-explanation">{error.explanation}</p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="empty-state compact">No errors detected.</div>
-                )}
-              </article>
+              <AnswerReview key={part.id} part={part} onReplay={replayPrompt} />
             ))}
           </div>
           <div className="review-actions">
@@ -518,38 +585,15 @@ const SpeakingPractice = () => {
             </div>
           </section>
 
-          <aside className="card practice-sidebar">
-            <div className="practice-timer-box">
-              <span className="practice-status-label">Recording timer </span>
-              <strong>{countdown > 0 ? `${countdown}s` : "--"}</strong>
-            </div>
-            <div className="practice-actions-stack">
-              <button
-                className="btn-cta w-full"
-                onClick={startPractice}
-                disabled={isStarting || practiceStatus === "running"}
-              >
-                {isStarting ? (
-                  <Loader2 className="animate-spin" size={18} />
-                ) : (
-                  <Mic size={18} />
-                )}
-                Start Practice
-              </button>
-              <Link to={`/speaking/${question.id}`}>
-                <button className="btn-primary w-full">Back to Topic</button>
-              </Link>
-            </div>
-            <div className="practice-note-box">
-              <AlertTriangle size={16} />
-              <p>
-                {isSinglePart
-                  ? "This run records only one question."
-                  : "This run will auto-advance after each prompt and save every answer."}
-              </p>
-            </div>
-            {saveError && <div className="save-error">{saveError}</div>}
-          </aside>
+          <PracticeSidebar
+            questionId={question.id}
+            countdown={countdown}
+            isStarting={isStarting}
+            isRunning={practiceStatus === "running"}
+            isSinglePart={isSinglePart}
+            saveError={saveError}
+            onStart={startPractice}
+          />
         </div>
       )}
     </div>

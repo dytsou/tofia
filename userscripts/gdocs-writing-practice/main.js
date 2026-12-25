@@ -44,5 +44,6 @@ async function boot() {
 
 // Pages such as the Docs home list match the URL pattern too, but have no document.
 if (/\/document\/(u\/\d+\/)?d\//.test(location.pathname)) {
-  boot().catch((e) => console.error("[Tofia]", e));
+  // Bundled as an IIFE, which cannot use top-level await.
+  boot().catch((e) => console.error("[Tofia]", e)); // NOSONAR
 }

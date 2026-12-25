@@ -19,7 +19,7 @@ export function EssayFindHighlightLayer({
   activeEnd,
   revealActiveMatch = false,
   textareaRef,
-}: EssayFindHighlightLayerProps) {
+}: Readonly<EssayFindHighlightLayerProps>) {
   const layerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const segments = useMemo(

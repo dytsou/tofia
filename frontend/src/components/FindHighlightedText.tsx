@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import { withOffsets } from "../lib/segmentOffsets";
 import type { TextHighlightSegment } from "../lib/writingTextHighlight";
 
 type FindHighlightedTextProps = {
@@ -11,17 +12,17 @@ export function FindHighlightedText({
   segments,
   className,
   activeMarkRef,
-}: FindHighlightedTextProps) {
+}: Readonly<FindHighlightedTextProps>) {
   return (
     <span className={className}>
-      {segments.map((segment, index) => {
+      {withOffsets(segments).map(({ segment, offset }) => {
         if (segment.variant === "plain") {
-          return <span key={index}>{segment.text}</span>;
+          return <span key={offset}>{segment.text}</span>;
         }
 
         return (
           <mark
-            key={index}
+            key={offset}
             ref={segment.variant === "active-match" ? activeMarkRef : undefined}
             className={
               segment.variant === "active-match" ? "is-active-match" : undefined

@@ -2,8 +2,8 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { Prisma, PrismaClient } from "@prisma/client";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { mkdirSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import {
@@ -42,9 +42,10 @@ function validateEnv(): void {
 
 validateEnv();
 
-export const app = express();
+export const app: express.Express = express();
+app.disable("x-powered-by");
 const prisma = new PrismaClient();
-const port = parseInt(process.env.PORT || "3001", 10);
+const port = Number.parseInt(process.env.PORT || "3001", 10);
 const bindHost = process.env.BIND_ADDRESS ?? "127.0.0.1";
 
 const uploadRoot = path.resolve("uploads");
@@ -53,9 +54,10 @@ const speakingUploadRoot = path.join(uploadRoot, "speaking");
 mkdirSync(speakingUploadRoot, { recursive: true });
 
 const QUESTION_TYPES = ["Email", "Academic"] as const;
+const SPEAKING_PARTS = [1, 2, 3, 4] as const;
 
 function parseIdParam(raw: string): number | null {
-  const id = parseInt(raw, 10);
+  const id = Number.parseInt(raw, 10);
   return Number.isNaN(id) ? null : id;
 }
 
@@ -172,7 +174,7 @@ async function saveSpeakingAudio(
     `question-${questionId}`,
     `session-${sessionId}`,
   );
-  mkdirSync(dir, { recursive: true });
+  await mkdir(dir, { recursive: true });
 
   const fileName = `part-${partIndex}-${randomUUID()}.${ext}`;
   const diskPath = path.join(dir, fileName);
@@ -184,7 +186,7 @@ async function saveSpeakingAudio(
     fileName,
   );
 
-  writeFileSync(diskPath, buffer);
+  await writeFile(diskPath, buffer);
 
   return {
     mimeType,
@@ -234,7 +236,7 @@ app.use((req, res, next) => {
 
 // --- Routes ---
 
-app.get("/api/gemini-models", async (_req, res) => {
+app.get("/api/gemini-models", (_req, res) => {
   res.json(getGeminiModelConfig());
 });
 
@@ -798,15 +800,12 @@ app.post("/api/speaking/sessions/:sessionId/parts", async (req, res) => {
     return res.status(400).json({ error: "Invalid session id" });
   }
 
-  const { partIndex, audioDataUrl } = req.body;
+  const { audioDataUrl } = req.body;
+  // Taken from the fixed list, never from the request: it becomes part of a file name.
+  const partIndex = SPEAKING_PARTS.find((part) => part === req.body.partIndex);
   const audioPayload = typeof audioDataUrl === "string" ? audioDataUrl : "";
 
-  if (
-    typeof partIndex !== "number" ||
-    partIndex < 1 ||
-    partIndex > 4 ||
-    !audioPayload.trim()
-  ) {
+  if (partIndex === undefined || !audioPayload.trim()) {
     return res.status(400).json({ error: "Invalid speaking part payload" });
   }
 

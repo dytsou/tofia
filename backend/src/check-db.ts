@@ -37,6 +37,10 @@ async function check() {
   console.log('\n---------------------------');
 }
 
-check()
-  .catch(console.error)
-  .finally(() => prisma.$disconnect());
+try {
+  await check();
+} catch (error) {
+  console.error(error);
+} finally {
+  await prisma.$disconnect();
+}

@@ -46,9 +46,7 @@ export function formatScoreBlock(result) {
   const lines = ["", heading, time, "", result.essay ?? "", ""];
 
   if (result.gradingFailed) {
-    lines.push("## GRADING FAILED");
-    lines.push(result.gradingFailedReason || "Evaluation failed.");
-    lines.push("");
+    lines.push("## GRADING FAILED", result.gradingFailedReason || "Evaluation failed.", "");
     return lines.join("\n");
   }
 
@@ -75,8 +73,12 @@ export function formatSpeakingBlock(session) {
   for (const answer of session.answers) {
     lines.push(`## Question ${answer.number}`, answer.question, "");
     if (answer.driveUrl) lines.push(recordingLine(answer.driveUrl), "");
-    lines.push("## Transcript", answer.transcript || "(no speech recognized)", "");
-    lines.push(...evaluationLines(answer));
+    lines.push(
+      "## Transcript",
+      answer.transcript || "(no speech recognized)",
+      "",
+      ...evaluationLines(answer),
+    );
   }
   return lines.join("\n");
 }

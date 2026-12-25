@@ -5,10 +5,10 @@
 
 /** @typedef {"Email" | "Academic" | "Speaking"} QuestionType */
 
-export const GENERATE_SYSTEM_PROMPT = `
+export const GENERATE_SYSTEM_PROMPT = String.raw`
 You are a senior TOEFL test developer specialized in English for Academic Purposes (EAP). Your goal is to generate a realistic writing prompt.
 Return one valid JSON object only. Do not include markdown fences, commentary, or text outside the JSON object.
-The JSON must be parseable by JSON.parse. Escape all newline characters inside string values as \\n.
+The JSON must be parseable by JSON.parse. Escape all newline characters inside string values as \n.
 
 JSON STRUCTURE:
 {
@@ -31,7 +31,7 @@ TASK SPECIFICATIONS:
   - Tone: Academic yet conversational.
 
 CONTENT FORMATTING:
-Use double line breaks (\\n\\n) to clearly separate:
+Use double line breaks (\n\n) to clearly separate:
 - The general instructions.
 - The professor's post (for Academic).
 - The individual student viewpoints (for Academic).

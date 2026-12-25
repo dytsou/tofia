@@ -9,7 +9,8 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { api, toPublicUrl } from "../api";
+import { api } from "../api";
+import { RecordingPlayer } from "../components/RecordingPlayer";
 
 interface SpeakingQuestion {
   id: number;
@@ -93,7 +94,7 @@ const SpeakingHistoryPage = () => {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [id]);
 
   useEffect(() => {
@@ -313,11 +314,7 @@ const SpeakingHistoryPage = () => {
                   </button>
                 </div>
 
-                <audio
-                  className="speaking-audio"
-                  controls
-                  src={toPublicUrl(part.audioPath)}
-                />
+                <RecordingPlayer audioPath={part.audioPath} transcript={part.transcript} />
 
                 <div className="history-detail-stack">
                   <div className="history-detail-block">

@@ -15,10 +15,117 @@ import { WpmTimelineChart } from '../components/WpmTimelineChart';
 import { useTypingAnalytics } from '../hooks/useTypingAnalytics';
 import { mapRevisions, type ErrorLog, type Question, type Revision } from '../types';
 
+function formatTime(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+function formatScore(score: number | null) {
+  if (score === null) return '-';
+  return Number.isInteger(score) ? score.toString() : score.toFixed(1);
+}
+
+type RevisionHistoryProps = Readonly<{
+  revisions: Revision[];
+  currentId: number | undefined;
+  onSelect: (revision: Revision) => void;
+}>;
+
+function RevisionHistory({ revisions, currentId, onSelect }: RevisionHistoryProps) {
+  return (
+    <div className="card">
+      <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
+        <History size={20} className="text-primary" />
+        HISTORY
+      </h2>
+      <div
+        className="flex flex-col gap-2"
+        style={{ maxHeight: '300px', overflowY: 'auto', paddingRight: '8px' }}
+      >
+        {revisions.map((rev, i) => {
+            const isCurrent = currentId === rev.id;
+            return (
+          <button
+            key={rev.id}
+            className={`w-full p-4 flex justify-between items-center transition-all ${isCurrent ? 'bg-primary text-white border-primary' : 'bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 hover:border-primary/50'}`}
+            style={{ border: '1px solid', borderRadius: '12px' }}
+            onClick={() => onSelect(rev)}
+          >
+            <div className="text-left">
+              <div
+                className={`text-xs font-bold ${isCurrent ? 'text-white' : 'text-slate-900 dark:text-white'}`}
+              >
+                {i === 0 ? 'LATEST' : `VERSION ${revisions.length - i}`}
+              </div>
+              <div
+                className={`text-[10px] ${isCurrent ? 'text-white/70' : 'text-muted'}`}
+              >
+                {new Date(rev.createdAt).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </div>
+            </div>
+            {rev.typingStats && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary/15 text-primary">
+                {Math.round(rev.typingStats.netWpm)} WPM
+              </span>
+            )}
+            {rev.score !== null && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500 text-white">
+                {formatScore(rev.score)}/5
+              </span>
+            )}
+          </button>
+        );
+          })}
+      </div>
+    </div>
+  );
+}
+
+function TimerCard({ timeLeft, isPaused }: Readonly<{ timeLeft: number; isPaused: boolean }>) {
+  const isUrgent = timeLeft < 60 && !isPaused;
+  return (
+    <div className="timer-card">
+      <Timer size={17} className={isUrgent ? 'text-red-500 animate-pulse' : 'text-primary'} />
+      <span className={`timer-text ${isUrgent ? 'text-red-500' : ''}`}>
+        {formatTime(timeLeft)}
+      </span>
+      {isPaused && <span className="timer-paused-label">PAUSED</span>}
+    </div>
+  );
+}
+
+function PromptPanel({ question }: Readonly<{ question: Question }>) {
+  return (
+    <div className={`prompt-panel ${question.type === 'Academic' ? 'prompt-panel-academic' : 'prompt-panel-email'}`}>
+      {question.type === 'Academic' ? (
+        <>
+          <div className="instructor-block">
+            <div className="instructor-avatar">D</div>
+            <div className="instructor-name">Dr. Diaz</div>
+          </div>
+          <div className="prompt-text prompt-text-academic">{question.content}</div>
+        </>
+      ) : (
+        <>
+          <div className="prompt-heading">
+            <CheckCircle2 size={20} className="text-cta" />
+            <span>Writing Prompt</span>
+          </div>
+          <div className="prompt-text prompt-text-email">{question.content}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
 const Practice = () => {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const questionId = id ? parseInt(id, 10) : Number.NaN;
+  const questionId = id ? Number.parseInt(id, 10) : Number.NaN;
   const [question, setQuestion] = useState<Question | null>(null);
   const [loadError, setLoadError] = useState('');
   const [text, setText] = useState('');
@@ -93,9 +200,8 @@ const Practice = () => {
           setText(res.data.currentText);
           const mappedRevisions = mapRevisions(res.data.revisions);
           setRevisions(mappedRevisions);
-          if (mappedRevisions.length > 0) {
-            setComparisonBase(mappedRevisions[mappedRevisions.length - 1].text);
-          }
+          const firstRevision = mappedRevisions.at(-1);
+          if (firstRevision) setComparisonBase(firstRevision.text);
         }
       })
       .catch((err) => {
@@ -203,17 +309,6 @@ const Practice = () => {
       window.cancelAnimationFrame(applyDeepLinkFrame);
     };
   }, [revisions, searchParams, setSearchParams]);
-
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  };
-
-  const formatScore = (score: number | null) => {
-    if (score === null) return '-';
-    return Number.isInteger(score) ? score.toString() : score.toFixed(1);
-  };
 
   const pauseTimer = () => {
     isTimerPausedRef.current = true;
@@ -351,13 +446,7 @@ const Practice = () => {
           </div>
         </div>
         <div className="practice-header-metrics">
-          <div className="timer-card">
-            <Timer size={17} className={timeLeft < 60 && !isTimerPaused ? 'text-red-500 animate-pulse' : 'text-primary'} />
-            <span className={`timer-text ${timeLeft < 60 && !isTimerPaused ? 'text-red-500' : ''}`}>
-              {formatTime(timeLeft)}
-            </span>
-            {isTimerPaused && <span className="timer-paused-label">PAUSED</span>}
-          </div>
+          <TimerCard timeLeft={timeLeft} isPaused={isTimerPaused} />
           <div className="typing-stats-bar" aria-live="polite">
             <span>{liveStats.netWpm} net WPM</span>
             <span>{liveStats.wallClockWpm} wall WPM</span>
@@ -370,77 +459,19 @@ const Practice = () => {
 
       <div className="grid lg-grid-cols-12 practice-workspace items-start">
         <div className="lg-span-4 flex flex-col gap-6">
-          <div className={`prompt-panel ${question.type === 'Academic' ? 'prompt-panel-academic' : 'prompt-panel-email'}`}>
-            {question.type === 'Academic' ? (
-              <>
-                <div className="instructor-block">
-                  <div className="instructor-avatar">D</div>
-                  <div className="instructor-name">Dr. Diaz</div>
-                </div>
-                <div className="prompt-text prompt-text-academic">{question.content}</div>
-              </>
-            ) : (
-              <>
-                <div className="prompt-heading">
-                  <CheckCircle2 size={20} className="text-cta" />
-                  <span>Writing Prompt</span>
-                </div>
-                <div className="prompt-text prompt-text-email">{question.content}</div>
-              </>
-            )}
-          </div>
+          <PromptPanel question={question} />
 
           {revisions.length > 0 && (
-            <div className="card">
-              <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <History size={20} className="text-primary" />
-                HISTORY
-              </h2>
-              <div
-                className="flex flex-col gap-2"
-                style={{ maxHeight: '300px', overflowY: 'auto', paddingRight: '8px' }}
-              >
-                {revisions.map((rev, i) => (
-                  <button
-                    key={rev.id}
-                    className={`w-full p-4 flex justify-between items-center transition-all ${currentReport?.id === rev.id ? 'bg-primary text-white border-primary' : 'bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 hover:border-primary/50'}`}
-                    style={{ border: '1px solid', borderRadius: '12px' }}
-                    onClick={() => {
-                      setSelectedRevision(rev);
-                      setComparisonBase(rev.text);
-                      setRevisionHighlight(null);
-                      setEditorFindHighlight(null);
-                    }}
-                  >
-                    <div className="text-left">
-                      <div
-                        className={`text-xs font-bold ${currentReport?.id === rev.id ? 'text-white' : 'text-slate-900 dark:text-white'}`}
-                      >
-                        {i === 0 ? 'LATEST' : `VERSION ${revisions.length - i}`}
-                      </div>
-                      <div
-                        className={`text-[10px] ${currentReport?.id === rev.id ? 'text-white/70' : 'text-muted'}`}
-                      >
-                        {new Date(rev.createdAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </div>
-                    </div>
-                    {rev.typingStats && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary/15 text-primary">
-                        {Math.round(rev.typingStats.netWpm)} WPM
-                      </span>
-                    )}
-                    {rev.score !== null && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500 text-white">
-                        {formatScore(rev.score)}/5
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <RevisionHistory
+              revisions={revisions}
+              currentId={currentReport?.id}
+              onSelect={(rev) => {
+                setSelectedRevision(rev);
+                setComparisonBase(rev.text);
+                setRevisionHighlight(null);
+                setEditorFindHighlight(null);
+              }}
+            />
           )}
         </div>
 

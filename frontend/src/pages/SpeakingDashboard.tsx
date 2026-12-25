@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
-import { Loader2, Mic, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Loader2, Mic, Plus, Sparkles, Trash2 } from "lucide-react";
 import { api } from "../api";
+import { Modal } from "../components/Modal";
 
 interface SpeakingQuestion {
   id: number;
@@ -50,7 +51,7 @@ const SpeakingDashboard = () => {
       window.confirm("Are you sure you want to delete this speaking question?")
     ) {
       try {
-        await api.delete(`/speaking/questions/${id}`);
+        await api.delete(`/speaking/questions/${encodeURIComponent(id)}`);
         fetchQuestions();
       } catch (err) {
         console.error(err);
@@ -143,41 +144,28 @@ const SpeakingDashboard = () => {
             </div>
           ))}
 
-          <div
+          <button type="button"
             onClick={() => setShowAddModal(true)}
             className="new-task-card speaking-new-card"
           >
-            <div className="new-task-icon">
+            <span className="new-task-icon">
               <Plus size={26} />
-            </div>
+            </span>
             <span className="new-task-title">New Speaking Topic</span>
             <span className="new-task-copy">
               Add a TOEFL interview topic with four prompts
             </span>
-          </div>
+          </button>
         </div>
       )}
 
       {showAddModal && (
-        <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
-          <div
-            className="modal-content speaking-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <div>
-                <p className="modal-eyebrow">Speaking Library</p>
-                <h2 className="modal-title">New Speaking Topic</h2>
-              </div>
-              <button
-                className="icon-button"
-                onClick={() => setShowAddModal(false)}
-                aria-label="Close modal"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
+        <Modal
+          eyebrow="Speaking Library"
+          title="New Speaking Topic"
+          className="speaking-modal"
+          onClose={() => setShowAddModal(false)}
+        >
             <div className="modal-body speaking-modal-body">
               <div className="form-group">
                 <button
@@ -269,8 +257,7 @@ const SpeakingDashboard = () => {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

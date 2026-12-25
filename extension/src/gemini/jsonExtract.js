@@ -4,17 +4,15 @@
  * @returns {string}
  */
 export function extractJsonObjectText(text) {
-  const cleaned = String(text ?? "")
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "");
-  const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
+  // The outermost braces, which also drops any code fence around the object.
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end < start) {
     throw new Error(
-      `Failed to parse AI response as JSON. Response: ${String(text).slice(0, 300)}`,
+      `Failed to parse AI response as JSON. Response: ${text.slice(0, 300)}`,
     );
   }
-  return jsonMatch[0];
+  return text.slice(start, end + 1);
 }
 
 /**

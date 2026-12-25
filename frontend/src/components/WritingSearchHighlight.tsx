@@ -14,7 +14,7 @@ export function WritingSearchHighlight({
   query,
   activeStart,
   activeEnd,
-}: WritingSearchHighlightProps) {
+}: Readonly<WritingSearchHighlightProps>) {
   const activeMarkRef = useRef<HTMLElement>(null);
   const segments = useMemo(
     () => highlightTextMatches(text, query, activeStart, activeEnd),

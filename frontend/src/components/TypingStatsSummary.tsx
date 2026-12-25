@@ -11,7 +11,7 @@ function formatTimer(seconds: number | null | undefined) {
   return `${m}:${s < 10 ? '0' : ''}${s}`;
 }
 
-export function TypingStatsSummary({ stats }: TypingStatsSummaryProps) {
+export function TypingStatsSummary({ stats }: Readonly<TypingStatsSummaryProps>) {
   return (
     <div className="typing-stats-summary">
       <div className="typing-stats-grid">
@@ -53,8 +53,8 @@ export function TypingStatsSummary({ stats }: TypingStatsSummaryProps) {
             <div>
               <h5 className="typing-segments-title">Pauses</h5>
               <ul className="typing-segments-list">
-                {stats.pauses.map((pause, index) => (
-                  <li key={`pause-${index}`}>
+                {stats.pauses.map((pause) => (
+                  <li key={`${pause.start}-${pause.end}`}>
                     {pause.start}s – {pause.end}s ({Math.round(pause.durationMs / 1000)}s)
                   </li>
                 ))}
@@ -65,8 +65,8 @@ export function TypingStatsSummary({ stats }: TypingStatsSummaryProps) {
             <div>
               <h5 className="typing-segments-title">Bursts</h5>
               <ul className="typing-segments-list">
-                {stats.bursts.map((burst, index) => (
-                  <li key={`burst-${index}`}>
+                {stats.bursts.map((burst) => (
+                  <li key={`${burst.start}-${burst.end}`}>
                     {burst.start}s – {burst.end}s · {Math.round(burst.avgWpm)} WPM · {burst.wordCount}{' '}
                     words
                   </li>

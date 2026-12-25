@@ -11,13 +11,18 @@ export function joinEmailPrompt(to, subject, body) {
   return `To: ${oneLine(to)}\nSubject: ${oneLine(subject)}\n\n${body}`;
 }
 
+const valueOf = (line = "", name) =>
+  line.toLowerCase().startsWith(name) ? line.slice(name.length).trim() : "";
+
 /**
  * @param {string} prompt
  * @returns {{ to: string, subject: string, body: string }} empty `to` and `subject` when not given
  */
 export function splitEmailPrompt(prompt) {
-  const match = prompt.match(/^To:[ \t]*(\S.*)\n+Subject:[ \t]*(\S.*)\n+([^]+)$/i);
-  if (!match) return { to: "", subject: "", body: prompt };
-  const [, to, subject, body] = match;
-  return { to, subject, body };
+  const [toLine, ...rest] = prompt.split("\n");
+  const subjectAt = rest.findIndex((line) => line.trim());
+  const to = valueOf(toLine, "to:");
+  const subject = valueOf(rest[subjectAt], "subject:");
+  const body = rest.slice(subjectAt + 1).join("\n").trim();
+  return to && subject && body ? { to, subject, body } : { to: "", subject: "", body: prompt };
 }

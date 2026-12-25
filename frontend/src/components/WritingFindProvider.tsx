@@ -37,7 +37,7 @@ type WritingFindProviderProps = {
   children: ReactNode;
 };
 
-export function WritingFindProvider({ children }: WritingFindProviderProps) {
+export function WritingFindProvider({ children }: Readonly<WritingFindProviderProps>) {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");

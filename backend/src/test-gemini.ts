@@ -36,4 +36,4 @@ async function testModels() {
   process.exit(1);
 }
 
-testModels();
+await testModels();

@@ -79,7 +79,7 @@ export function blobToInlineData(blob) {
     reader.onload = () =>
       resolve({
         mimeType: blob.type.split(";")[0],
-        data: String(reader.result).split(",")[1],
+        data: reader.result.split(",")[1],
       });
     reader.onerror = () => reject(new Error("Failed to read the recording"));
     reader.readAsDataURL(blob);

@@ -7,8 +7,6 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
 async function listModels() {
   try {
-    const modelList = await genAI.getGenerativeModel({ model: "gemini-1.5-flash" }); // Use any model to get the object
-    // Actually the SDK has a listModels method
     // @ts-ignore
     const result = await genAI.listModels();
     console.log("Available models:");
@@ -18,4 +16,4 @@ async function listModels() {
   }
 }
 
-listModels();
+await listModels();

@@ -35,7 +35,7 @@ function formatGeminiModelLabel(model: string): string {
   return model
     .replace(/^gemini-/, "")
     .replace(/-latest$/, " latest")
-    .replace(/-/g, " ");
+    .replaceAll("-", " ");
 }
 
 function App() {

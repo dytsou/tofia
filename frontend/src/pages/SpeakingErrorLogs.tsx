@@ -96,6 +96,105 @@ const normalizeCategory = (type: string): ErrorCategory => {
   return "Task Relevance and Content Development";
 };
 
+type SpeakingErrorResultsProps = Readonly<{
+  logs: SpeakingErrorLog[];
+  visibleLogs: SpeakingErrorLog[];
+  selectedCategories: ErrorCategory[];
+  onToggleImportant: (log: SpeakingErrorLog) => void;
+}>;
+
+function SpeakingErrorResults({
+  logs,
+  visibleLogs,
+  selectedCategories,
+  onToggleImportant,
+}: SpeakingErrorResultsProps) {
+  if (logs.length === 0) {
+    return <div className="empty-state">No speaking errors logged yet. Keep practicing!</div>;
+  }
+  if (visibleLogs.length === 0) {
+    return <div className="empty-state">No edits match the selected filters.</div>;
+  }
+  return (
+    ERROR_CATEGORIES.filter((category) =>
+      selectedCategories.includes(category.id),
+    ).map((category) => {
+      const categoryLogs = visibleLogs.filter(
+        (log) => normalizeCategory(log.errorType) === category.id,
+      );
+      if (categoryLogs.length === 0) return null;
+      const Icon = category.icon;
+
+      return (
+        <div key={category.id} className="error-category-section">
+          <div className="error-category-heading speaking-category-heading">
+            <div className="category-icon">
+              <Icon size={19} />
+            </div>
+            <div>
+              <h2>{category.label}</h2>
+              <p>{category.description}</p>
+            </div>
+          </div>
+
+          <div className="error-card-list">
+            {categoryLogs.map((log, index) => (
+              <article
+                key={log.id}
+                className={`error-edit-card speaking-error-card category-${category.id.replaceAll(" ", "-").toLowerCase()}`}
+              >
+                <div className="edit-card-topline">
+                  <span className="edit-number">{index + 1}</span>
+                  <span className="task-pill">
+                    Q{log.part.partIndex}
+                  </span>
+                  <span className="edit-date">
+                    {new Date(log.createdAt).toLocaleDateString()}
+                  </span>
+                  <button
+                    className={`star-button ${log.important ? "is-important" : ""}`}
+                    onClick={() => onToggleImportant(log)}
+                    aria-label={
+                      log.important
+                        ? "Remove important mark"
+                        : "Mark as important"
+                    }
+                  >
+                    <Star size={17} />
+                  </button>
+                </div>
+
+                <div className="edit-comparison">
+                  <span className="edit-incorrect">
+                    {log.incorrect}
+                  </span>
+                  <ChevronRight size={17} className="edit-arrow" />
+                  <span className="edit-suggestion">
+                    {log.suggestion}
+                  </span>
+                </div>
+
+                {log.explanation && (
+                  <p className="edit-explanation">{log.explanation}</p>
+                )}
+
+                <div className="edit-source">
+                  <Link
+                    to={`/speaking/${log.part.session.question.id}/history/${log.part.partIndex}`}
+                    className="edit-source-link"
+                  >
+                    {log.part.session.question.title}
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      );
+    })
+  );
+}
+
 const SpeakingErrorLogs = () => {
   const [logs, setLogs] = useState<SpeakingErrorLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -195,7 +294,7 @@ const SpeakingErrorLogs = () => {
           </p>
         </div>
         <div className="error-log-total">
-          <span>{logs.length}</span>
+          <span>{logs.length}</span>{" "}
           tracked edits
         </div>
       </div>
@@ -249,92 +348,12 @@ const SpeakingErrorLogs = () => {
           </aside>
 
           <section className="error-results-panel">
-            {logs.length === 0 ? (
-              <div className="empty-state">
-                No speaking errors logged yet. Keep practicing!
-              </div>
-            ) : visibleLogs.length === 0 ? (
-              <div className="empty-state">
-                No edits match the selected filters.
-              </div>
-            ) : (
-              ERROR_CATEGORIES.filter((category) =>
-                selectedCategories.includes(category.id),
-              ).map((category) => {
-                const categoryLogs = visibleLogs.filter(
-                  (log) => normalizeCategory(log.errorType) === category.id,
-                );
-                if (categoryLogs.length === 0) return null;
-                const Icon = category.icon;
-
-                return (
-                  <div key={category.id} className="error-category-section">
-                    <div className="error-category-heading speaking-category-heading">
-                      <div className="category-icon">
-                        <Icon size={19} />
-                      </div>
-                      <div>
-                        <h2>{category.label}</h2>
-                        <p>{category.description}</p>
-                      </div>
-                    </div>
-
-                    <div className="error-card-list">
-                      {categoryLogs.map((log, index) => (
-                        <article
-                          key={log.id}
-                          className={`error-edit-card speaking-error-card category-${category.id.replaceAll(" ", "-").toLowerCase()}`}
-                        >
-                          <div className="edit-card-topline">
-                            <span className="edit-number">{index + 1}</span>
-                            <span className="task-pill">
-                              Q{log.part.partIndex}
-                            </span>
-                            <span className="edit-date">
-                              {new Date(log.createdAt).toLocaleDateString()}
-                            </span>
-                            <button
-                              className={`star-button ${log.important ? "is-important" : ""}`}
-                              onClick={() => toggleImportant(log)}
-                              aria-label={
-                                log.important
-                                  ? "Remove important mark"
-                                  : "Mark as important"
-                              }
-                            >
-                              <Star size={17} />
-                            </button>
-                          </div>
-
-                          <div className="edit-comparison">
-                            <span className="edit-incorrect">
-                              {log.incorrect}
-                            </span>
-                            <ChevronRight size={17} className="edit-arrow" />
-                            <span className="edit-suggestion">
-                              {log.suggestion}
-                            </span>
-                          </div>
-
-                          {log.explanation && (
-                            <p className="edit-explanation">{log.explanation}</p>
-                          )}
-
-                          <div className="edit-source">
-                            <Link
-                              to={`/speaking/${log.part.session.question.id}/history/${log.part.partIndex}`}
-                              className="edit-source-link"
-                            >
-                              {log.part.session.question.title}
-                            </Link>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })
-            )}
+            <SpeakingErrorResults
+              logs={logs}
+              visibleLogs={visibleLogs}
+              selectedCategories={selectedCategories}
+              onToggleImportant={toggleImportant}
+            />
           </section>
         </div>
       )}

@@ -60,7 +60,6 @@ export type EvaluationResult = {
   errors: EvaluationError[];
 };
 
-export type SpeakingEvaluationResult = EvaluationResult;
 
 // --- Helper Functions ---
 
@@ -138,17 +137,15 @@ function getModel(responseMimeType?: string, modelName?: string) {
 }
 
 export function extractJsonObjectText(text: string): string {
-  const cleaned = text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "");
-  const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
+  // The outermost braces, which also drops any code fence around the object.
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end < start) {
     throw new Error(
       `Failed to parse AI response as JSON. Response: ${text.slice(0, 300)}`,
     );
   }
-  return jsonMatch[0];
+  return text.slice(start, end + 1);
 }
 
 export function parseJsonWithSchema<T extends z.ZodTypeAny>(
@@ -200,10 +197,10 @@ export async function generateQuestion(
 ): Promise<QuestionResult> {
   const model = getModel("application/json", modelName);
 
-  const systemPrompt = `
+  const systemPrompt = String.raw`
     You are a senior TOEFL test developer specialized in English for Academic Purposes (EAP). Your goal is to generate a realistic writing prompt.
     Return one valid JSON object only. Do not include markdown fences, commentary, or text outside the JSON object.
-    The JSON must be parseable by JSON.parse. Escape all newline characters inside string values as \\n.
+    The JSON must be parseable by JSON.parse. Escape all newline characters inside string values as \n.
 
     JSON STRUCTURE:
     {
@@ -223,7 +220,7 @@ export async function generateQuestion(
       - Tone: Academic yet conversational.
 
     CONTENT FORMATTING:
-    Use double line breaks (\\n\\n) to clearly separate:
+    Use double line breaks (\n\n) to clearly separate:
     - The general instructions.
     - The professor's post (for Academic).
     - The individual student viewpoints (for Academic).
@@ -402,7 +399,7 @@ export async function evaluateSpeakingResponse(
   prompt: string,
   transcript: string,
   modelName?: string,
-): Promise<SpeakingEvaluationResult> {
+): Promise<EvaluationResult> {
   const model = getModel("application/json", modelName);
 
   const systemPrompt = `

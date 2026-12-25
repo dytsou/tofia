@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { Edit3, Mail, MessageSquare, Plus, Trash2, Sparkles, X, Loader2 } from 'lucide-react';
+import { Edit3, Mail, MessageSquare, Plus, Trash2, Sparkles, Loader2 } from 'lucide-react';
 import { api } from '../api';
+import { Modal } from '../components/Modal';
 import type { Question } from '../types';
 
 const Dashboard = () => {
@@ -29,7 +30,7 @@ const Dashboard = () => {
     e.stopPropagation();
     if (window.confirm('Are you sure you want to delete this question?')) {
       try {
-        await api.delete(`/questions/${id}`);
+        await api.delete(`/questions/${encodeURIComponent(id)}`);
         fetchQuestions();
       } catch (err) {
         console.error(err);
@@ -93,16 +94,16 @@ const Dashboard = () => {
             </div>
           </div>
         ))}
-        <div 
+        <button type="button" 
           onClick={() => setShowAddModal(true)}
           className="new-task-card"
         >
-          <div className="new-task-icon">
+          <span className="new-task-icon">
             <Plus size={26} />
-          </div>
+          </span>
           <span className="new-task-title">New Task</span>
           <span className="new-task-copy">Add a TOEFL email or academic prompt</span>
-        </div>
+        </button>
       </div>
     </div>
   );
@@ -135,25 +136,20 @@ const Dashboard = () => {
       )}
 
       {showAddModal && (
-        <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <p className="modal-eyebrow">Practice Library</p>
-                <h2 className="modal-title">New Writing Task</h2>
-              </div>
-              <button className="icon-button" onClick={() => setShowAddModal(false)} aria-label="Close modal">
-                <X size={20} />
-              </button>
-            </div>
-            
+        <Modal
+          eyebrow="Practice Library"
+          title="New Writing Task"
+          onClose={() => setShowAddModal(false)}
+        >
             <div className="modal-body">
               <div className="form-group">
-                <label className="form-label">Task Type</label>
-                <div className="segmented-control">
+                <span id="task-type" className="form-label">Task Type</span>
+                <div className="segmented-control" role="group" aria-labelledby="task-type">
                   {['Email', 'Academic'].map(type => (
                     <button
                       key={type}
+                      type="button"
+                      aria-pressed={newQuestion.type === type}
                       onClick={() => setNewQuestion({...newQuestion, type})}
                       className={`segment-button ${newQuestion.type === type ? 'is-active' : ''}`}
                     >
@@ -201,8 +197,7 @@ const Dashboard = () => {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -39,7 +39,7 @@ a {
   font-weight: 500;
   color: var(--color-primary);
   text-decoration: inherit;
-  transition: all 0.2s;
+  transition: color 0.2s;
 }
 
 .container {
@@ -56,6 +56,8 @@ nav.main-nav {
   left: 0;
   right: 0;
   height: 64px;
+  min-height: 64px;
+  padding: 0;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -150,6 +152,7 @@ nav.main-nav {
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(236, 254, 255, 0.72), rgba(255, 255, 255, 0.92));
   color: var(--color-text);
+  font: inherit;
   cursor: pointer;
   text-align: center;
   transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s, transform 0.2s;
@@ -185,24 +188,18 @@ nav.main-nav {
 }
 
 /* Floating Modal Redesign */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+.modal-content::backdrop {
   background: rgba(15, 23, 42, 0.5);
   backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-  padding: 24px;
 }
 
 .modal-content {
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
   background: var(--color-card-bg);
-  width: 100%;
+  color: inherit;
+  width: calc(100% - 48px);
   max-width: 620px;
   max-height: calc(100vh - 48px);
   border-radius: 24px;
@@ -784,8 +781,8 @@ nav.main-nav {
   place-items: center;
   border: 1px solid rgba(13, 148, 136, 0.32);
   border-radius: 999px;
-  background: rgba(13, 148, 136, 0.08);
-  color: #0f766e;
+  background: #ecf6f5;
+  color: #115e59;
 }
 
 .error-category-heading h2 {
@@ -881,7 +878,7 @@ nav.main-nav {
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: #fff;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .star-button:hover:not(:disabled) {
@@ -911,21 +908,21 @@ nav.main-nav {
 .edit-suggestion {
   padding: 1px 5px;
   border-radius: 5px;
-  background: rgba(16, 185, 129, 0.13);
-  color: #059669;
+  background: #e0f6ef;
+  color: #065f46;
   font-weight: 700;
 }
 
 .category-tone-and-social-conventions .edit-suggestion,
 .category-grammar-and-spelling .edit-suggestion,
 .category-idiomatic-word-choice .edit-suggestion {
-  background: rgba(251, 146, 60, 0.18);
-  color: #ea580c;
+  background: #feecdc;
+  color: #9a3412;
 }
 
 .category-relevance-to-discussion .edit-suggestion {
-  background: rgba(14, 165, 233, 0.13);
-  color: #0284c7;
+  background: #e0f3fc;
+  color: #075985;
 }
 
 .edit-arrow {
@@ -1025,7 +1022,7 @@ button {
   border: none;
   border-radius: 10px;
   font-weight: 600;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, opacity 0.2s, transform 0.2s;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1089,13 +1086,10 @@ button:disabled {
     padding: 88px 16px 40px;
   }
 
-  .modal-overlay {
-    align-items: flex-end;
-    padding: 12px;
-  }
-
   .modal-content {
+    width: calc(100% - 24px);
     max-height: calc(100vh - 24px);
+    margin-bottom: 12px;
     border-radius: 20px;
   }
 
@@ -1224,12 +1218,6 @@ button:disabled {
 }
 
 /* Shared nav updates */
-nav.main-nav {
-  height: 64px;
-  min-height: 64px;
-  padding: 0;
-}
-
 .nav-content-row {
   flex-wrap: nowrap;
   gap: 10px;
@@ -2028,8 +2016,8 @@ nav.main-nav {
   align-items: center;
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(245, 158, 11, 0.16);
-  color: #b45309;
+  background: #fdefd8;
+  color: #92400e;
   font-size: 0.7rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -2650,4 +2638,50 @@ nav.main-nav {
   line-height: 1.65;
   font-size: 0.95rem;
   color: var(--color-text);
+}
+
+/* Dark counterparts of the light tints above */
+@media (prefers-color-scheme: dark) {
+  .category-icon {
+    background: #134e4a;
+    color: #99f6e4;
+  }
+
+  .star-button {
+    color: #94a3b8;
+  }
+
+  .edit-suggestion {
+    background: #064e3b;
+    color: #a7f3d0;
+  }
+
+  .category-tone-and-social-conventions .edit-suggestion,
+  .category-grammar-and-spelling .edit-suggestion,
+  .category-idiomatic-word-choice .edit-suggestion {
+    background: #7c2d12;
+    color: #fed7aa;
+  }
+
+  .category-relevance-to-discussion .edit-suggestion {
+    background: #0c4a6e;
+    color: #bae6fd;
+  }
+
+  .important-chip {
+    background: #78350f;
+    color: #fde68a;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-task-card,
+  .speaking-history-summary-card {
+    transition: none;
+  }
+
+  .modal-content,
+  .animate-fade {
+    animation: none;
+  }
 }

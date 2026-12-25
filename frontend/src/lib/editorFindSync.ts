@@ -54,8 +54,7 @@ export function syncEditorFindHighlight({
   const editorText = registration.getText();
   const activeMatch = matches[activeMatchIndex];
   if (
-    activeMatch &&
-    activeMatch.questionId === registration.questionId &&
+    activeMatch?.questionId === registration.questionId &&
     activeMatch.revisionId === registration.getLatestRevisionId()
   ) {
     const resolved = resolveEditorFindRange(
