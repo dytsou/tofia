@@ -5,7 +5,7 @@ import { interviewer } from "../speaking/interviewer";
 import { topBar } from "./topBar";
 
 export function interviewScreen(readPeopleFile: ReadFile, { onStop }: { onStop: () => void }): Component {
-  const bar = topBar(<button type="button" onClick={onStop}>Stop interview</button>);
+  const bar = topBar(null, <button type="button" onClick={onStop}>Stop interview</button>);
   const label = h("label", { htmlFor: "answer-time" });
   const time = h("progress", { id: "answer-time", max: TIMER_SECONDS.Speaking });
   const recording = (

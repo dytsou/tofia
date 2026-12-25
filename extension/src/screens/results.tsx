@@ -12,9 +12,8 @@ interface Actions {
 
 export function resultsScreen({ onAgain, onGrade, onLeave }: Actions): Component {
   const again = h("button", { type: "button", onClick: onAgain });
-  const leave = h("button", { type: "button", className: "primary", onClick: onLeave }, "New question");
   const grade = h("button", { type: "button", onClick: onGrade }, "Grade recordings and save to Doc");
-  const bar = topBar(again, leave);
+  const bar = topBar(onLeave, again);
   const parts = [recordingList(), resultCards()];
   const title = h("h2");
   return {
@@ -33,7 +32,7 @@ export function resultsScreen({ onAgain, onGrade, onLeave }: Actions): Component
       setText(title, `Results: ${state.title}`);
       setText(again, state.type === "Speaking" ? "Start the interview again" : "Revise my answer");
       again.hidden = !state.canContinue;
-      again.disabled = leave.disabled = grade.disabled = isBusy(state);
+      again.disabled = grade.disabled = isBusy(state);
       grade.hidden = !hasUngradedRecordings(state);
       for (const part of parts) part.update(state);
     },

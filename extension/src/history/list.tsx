@@ -1,7 +1,8 @@
 import { isBusy } from "../app/practiceState";
 import { errorMessage } from "../app/store";
 import { TASKS } from "../question/tasks";
-import { type Component, h } from "../shared/dom";
+import { type Component, h, setText } from "../shared/dom";
+import { pageOf } from "./page";
 import type { QuestionRecord } from "./records";
 
 type Actions = Record<"onPractice" | "onView" | "onDelete", (record: QuestionRecord) => void>;
@@ -44,8 +45,38 @@ function questionItem(record: QuestionRecord, { onPractice, onView, onDelete }: 
   );
 }
 
+/** Previous and next. Hidden while everything fits on one page. */
+function pageButtons(onTurn: (step: number) => void) {
+  const previous = h("button", { type: "button", onClick: () => onTurn(-1) }, "Previous");
+  const next = h("button", { type: "button", onClick: () => onTurn(1) }, "Next");
+  const position = <output />;
+  const element = (
+    <nav className="pages" ariaLabel="Pages of your questions">
+      {previous}
+      {position}
+      {next}
+    </nav>
+  );
+  return {
+    element,
+    update(page: number, pages: number) {
+      element.hidden = pages === 1;
+      previous.disabled = page === 0;
+      next.disabled = page === pages - 1;
+      setText(position, `Page ${page + 1} of ${pages}`);
+    },
+  };
+}
+
 export function questionList({ read, sync, canSync }: Source, actions: Actions): QuestionList {
-  const list = <ul className="plain stack" />;
+  const list = h("ul", { className: "plain stack", tabIndex: -1, ariaLabel: "Your questions" });
+  let page = 0;
+  let newest: string | undefined;
+  const buttons = pageButtons(async (step) => {
+    page += step;
+    await load();
+    list.focus(); // the button may be disabled now, and would drop the focus
+  });
   const empty = (
     <p className="muted" hidden>
       Questions you generate or paste appear here, so you can practice them again and review your records.
@@ -63,12 +94,19 @@ export function questionList({ read, sync, canSync }: Source, actions: Actions):
     </div>,
     empty,
     list,
+    buttons.element,
   );
 
   async function load() {
     const records = await read();
+    // A new question is on the first page.
+    if (records[0]?.id !== newest) page = 0;
+    newest = records[0]?.id;
+    const shown = pageOf(records, page);
+    page = shown.page;
     empty.hidden = records.length > 0;
-    list.replaceChildren(...records.map((record) => questionItem(record, actions)));
+    buttons.update(page, shown.pages);
+    list.replaceChildren(...shown.items.map((record) => questionItem(record, actions)));
   }
 
   async function runSync() {

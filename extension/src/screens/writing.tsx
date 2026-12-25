@@ -15,9 +15,8 @@ interface Actions {
 /** Question on the left, response on the right. */
 export function writingScreen({ onEssay, onScore, onLeave }: Actions): Component {
   const clock = <span className="clock" />;
-  const leave = h("button", { type: "button", onClick: onLeave }, "Exit");
   const submit = h("button", { type: "submit", className: "primary" }, "Submit");
-  const bar = topBar(hideable("Time", clock), leave, submit);
+  const bar = topBar(onLeave, hideable("Time", clock), submit);
   const prompt = h("section", { className: "prompt", tabIndex: 0, ariaLabel: "Question" }); // focusable, to scroll with the keyboard
   const response = editor(onEssay);
   return {
@@ -37,7 +36,7 @@ export function writingScreen({ onEssay, onScore, onLeave }: Actions): Component
       setText(prompt, state.type === "Email" ? splitEmailPrompt(state.prompt).body : state.prompt);
       response.update(state);
       response.setDisabled(busy);
-      submit.disabled = leave.disabled = busy;
+      submit.disabled = busy;
     },
   };
 }

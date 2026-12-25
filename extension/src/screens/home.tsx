@@ -63,7 +63,7 @@ export function homeScreen(selected: QuestionType, questions: QuestionList, { on
     element: (
       <div className="screen">
         <header className="topbar">
-          <h1 tabIndex={-1}>Tofia</h1>
+          <h1 className="title" tabIndex={-1}>Tofia</h1>
         </header>
         <main className="page stack">
           <form className="stack" onSubmit={onSubmit(() => onGenerate(selectedTask()))}>

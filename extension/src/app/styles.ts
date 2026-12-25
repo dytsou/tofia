@@ -78,7 +78,10 @@ progress, audio { inline-size: 100%; }
   background: var(--bar);
   color: #fff;
 }
-.topbar > :first-child { margin-inline-end: auto; }
+.topbar .title { margin-inline-end: auto; }
+.home { display: grid; padding: 0.5rem; color: #fff; background: none; border-color: transparent; }
+.home:hover:enabled { background: rgb(255 255 255 / 0.15); }
+.home svg { inline-size: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .topbar .section { font-size: 0.875rem; }
 .topbar :focus-visible { outline-color: #fff; }
 .topbar button.primary { border-color: #fff; }
@@ -91,6 +94,7 @@ progress, audio { inline-size: 100%; }
 .prompt:focus-visible { outline-offset: -3px; }
 .editor { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.5rem; padding: 1rem; background: var(--raised); min-block-size: 0; }
 .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; }
+.pages { display: flex; justify-content: center; align-items: center; gap: 1rem; }
 .tools { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .sheet { display: flex; flex-direction: column; gap: 0.5rem; min-block-size: 0; }
 .email { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.75rem; margin: 0; padding: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 0.25rem; }

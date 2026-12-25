@@ -11,7 +11,7 @@ interface Actions {
 
 export function directionsScreen(drive: ReturnType<typeof driveOption>, { onBegin, onLeave }: Actions): Component {
   const bar = topBar(
-    <button type="button" onClick={onLeave}>Exit</button>,
+    onLeave,
     <button type="button" className="primary" onClick={onBegin}>Begin</button>,
   );
   const directions = <div className="stack" />;
