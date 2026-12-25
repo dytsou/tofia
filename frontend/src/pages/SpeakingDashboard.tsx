@@ -51,7 +51,7 @@ const SpeakingDashboard = () => {
       window.confirm("Are you sure you want to delete this speaking question?")
     ) {
       try {
-        await api.delete(`/speaking/questions/${encodeURIComponent(id)}`);
+        await api.delete(`/speaking/questions/${Number(id)}`);
         fetchQuestions();
       } catch (err) {
         console.error(err);

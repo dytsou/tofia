@@ -257,6 +257,16 @@ nav.main-nav {
   margin-bottom: 22px;
 }
 
+fieldset.form-group {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend.form-label {
+  padding: 0;
+}
+
 .form-label {
   display: block;
   margin-bottom: 10px;

@@ -453,12 +453,12 @@ Subject: ${oneLine(subject)}
 
 ${body2}`;
   }
-  var valueOf = (line2 = "", name) => line2.toLowerCase().startsWith(name) ? line2.slice(name.length).trim() : "";
+  var valueOf = (name, line2 = "") => line2.toLowerCase().startsWith(name) ? line2.slice(name.length).trim() : "";
   function splitEmailPrompt(prompt) {
     const [toLine, ...rest] = prompt.split("\n");
     const subjectAt = rest.findIndex((line2) => line2.trim());
-    const to = valueOf(toLine, "to:");
-    const subject = valueOf(rest[subjectAt], "subject:");
+    const to = valueOf("to:", toLine);
+    const subject = valueOf("subject:", rest[subjectAt]);
     const body2 = rest.slice(subjectAt + 1).join("\n").trim();
     return to && subject && body2 ? { to, subject, body: body2 } : { to: "", subject: "", body: prompt };
   }
