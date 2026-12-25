@@ -77,9 +77,8 @@ export function settingsDialog(platform: Platform) {
       const current = await readSettings(platform);
       key.value = "";
       key.required = !current.key;
-      saved.textContent = current.key
-        ? `Saved key: ${current.key.slice(0, SHOWN_KEY_LENGTH)}… Leave this empty to keep it. `
-        : "";
+      key.placeholder = current.key ? `Saved key: ${current.key.slice(0, SHOWN_KEY_LENGTH)}…` : "";
+      saved.textContent = current.key ? "Leave this empty to keep the saved key. " : "";
       model.value = current.model;
       error.textContent = "";
       element.showModal();

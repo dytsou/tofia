@@ -43,6 +43,7 @@ button, textarea, input:not([type="radio"], [type="checkbox"]) {
   padding: 0.375rem 0.875rem;
   min-block-size: 2.5rem;
 }
+::placeholder { color: var(--muted); opacity: 1; }
 button { cursor: pointer; font-weight: 700; }
 button:hover:enabled { background: var(--raised); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
