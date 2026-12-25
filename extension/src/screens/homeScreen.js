@@ -1,4 +1,5 @@
 import { isBusy } from "../app/practiceState.js";
+import { EXAMPLES } from "../question/examples.js";
 import { TASKS } from "../question/tasks.js";
 import { h, onSubmit } from "../shared/dom.js";
 
@@ -8,20 +9,28 @@ function taskOption([value, { section, name, detail }], selected) {
   return h("label", { className: "task" }, input, ...text);
 }
 
-function customQuestion(onUse) {
+function customQuestion(selected, onUse) {
   const text = h("textarea", { id: "custom", required: true, "aria-describedby": "custom-help" });
   const button = h("button", { type: "submit" }, "Use this question");
-  const help =
-    "For an email, you can start with a To: line and a Subject: line. For the interview, paste the introduction and 4 questions, separated by blank lines.";
+  const help = h("small", { id: "custom-help" });
   const form = h(
     "form",
     { className: "stack", onSubmit: onSubmit(() => onUse(text.value)) },
     h("label", { htmlFor: "custom" }, "Your question"),
     text,
-    h("small", { id: "custom-help" }, help),
+    help,
     button,
   );
-  return { element: h("details", {}, h("summary", {}, "Use my own question"), form), button };
+  let example = "";
+  /** Shows the task's example, unless the user has already written something. */
+  const showExample = (type) => {
+    help.textContent = EXAMPLES[type].help;
+    if (text.value === example) text.value = EXAMPLES[type].text;
+    example = EXAMPLES[type].text;
+  };
+  showExample(selected);
+  const element = h("details", {}, h("summary", {}, "Use my own question"), form);
+  return { element, button, showExample };
 }
 
 /**
@@ -36,7 +45,8 @@ export function homeScreen(selected, questions, { onGenerate, onUseCustom }) {
   const tasks = h("fieldset", {}, legend, h("div", { className: "tasks" }, ...options));
   const selectedTask = () => tasks.querySelector("input:checked").value;
   const generate = h("button", { type: "submit", className: "primary" }, "Generate question");
-  const custom = customQuestion((text) => onUseCustom(selectedTask(), text));
+  const custom = customQuestion(selected, (text) => onUseCustom(selectedTask(), text));
+  tasks.addEventListener("change", () => custom.showExample(selectedTask()));
   const form = h(
     "form",
     { className: "stack", onSubmit: onSubmit(() => onGenerate(selectedTask())) },

@@ -799,25 +799,72 @@ RULES:
     };
   }
 
+  // ../../extension/src/question/examples.js
+  var EXAMPLES = {
+    Email: {
+      help: "Replace the example with your question. Keep the To: and Subject: lines on top.",
+      text: `To: Professor Lee
+Subject: Question about the group project
+
+You are taking Professor Lee's biology class. One member of your project group has stopped replying to messages, and the project is due next week.
+
+Write an email to Professor Lee. In your email, do the following:
+
+• Explain the problem with your group
+• Describe what you have already tried
+• Ask for advice or suggest a solution`
+    },
+    Academic: {
+      help: "Replace the example with your question: the professor's post, then the students' posts.",
+      text: `Your professor is teaching a class on education. Write a post responding to the professor's question.
+
+Professor Diaz: Many universities now offer most of their courses online. Some people think this makes education fairer, while others believe students lose something important. Should universities offer most of their courses online? Why or why not?
+
+Claire: I think they should. Online courses help students who work or live far away, and they can watch difficult lectures again.
+
+Paul: I disagree. Students learn a lot by talking with classmates, and it is easy to lose motivation when you study alone at home.`
+    },
+    Speaking: {
+      help: "Replace the example with your questions. Keep 5 paragraphs with a blank line between them: the introduction, then 4 questions.",
+      text: `Thank you for joining this study about daily travel. I would like to ask you a few questions about how you get around.
+
+Think about the last time you had a very good or very bad trip on public transportation. What happened, and how did you feel?
+
+Some people enjoy their daily trip because it gives them time to relax, while others find it stressful. How do you usually feel about it, and why?
+
+Some people believe cities should spend more on buses and trains, while others think better roads are more important. Which do you agree with, and why?
+
+In the future, self-driving cars may become common. How do you think they will change the way people live in cities?`
+    }
+  };
+
   // ../../extension/src/screens/homeScreen.js
   function taskOption([value, { section, name, detail }], selected) {
     const input = h("input", { type: "radio", name: "task", value, checked: value === selected });
     const text = [h("small", {}, section), h("span", {}, name), h("small", {}, detail)];
     return h("label", { className: "task" }, input, ...text);
   }
-  function customQuestion(onUse) {
+  function customQuestion(selected, onUse) {
     const text = h("textarea", { id: "custom", required: true, "aria-describedby": "custom-help" });
     const button = h("button", { type: "submit" }, "Use this question");
-    const help = "For an email, you can start with a To: line and a Subject: line. For the interview, paste the introduction and 4 questions, separated by blank lines.";
+    const help = h("small", { id: "custom-help" });
     const form = h(
       "form",
       { className: "stack", onSubmit: onSubmit(() => onUse(text.value)) },
       h("label", { htmlFor: "custom" }, "Your question"),
       text,
-      h("small", { id: "custom-help" }, help),
+      help,
       button
     );
-    return { element: h("details", {}, h("summary", {}, "Use my own question"), form), button };
+    let example = "";
+    const showExample = (type) => {
+      help.textContent = EXAMPLES[type].help;
+      if (text.value === example) text.value = EXAMPLES[type].text;
+      example = EXAMPLES[type].text;
+    };
+    showExample(selected);
+    const element = h("details", {}, h("summary", {}, "Use my own question"), form);
+    return { element, button, showExample };
   }
   function homeScreen(selected, questions, { onGenerate, onUseCustom }) {
     const options = Object.entries(TASKS).map((task) => taskOption(task, selected));
@@ -825,7 +872,8 @@ RULES:
     const tasks = h("fieldset", {}, legend, h("div", { className: "tasks" }, ...options));
     const selectedTask = () => tasks.querySelector("input:checked").value;
     const generate = h("button", { type: "submit", className: "primary" }, "Generate question");
-    const custom = customQuestion((text) => onUseCustom(selectedTask(), text));
+    const custom = customQuestion(selected, (text) => onUseCustom(selectedTask(), text));
+    tasks.addEventListener("change", () => custom.showExample(selectedTask()));
     const form = h(
       "form",
       { className: "stack", onSubmit: onSubmit(() => onGenerate(selectedTask())) },

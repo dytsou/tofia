@@ -19,7 +19,7 @@
 
 ## 使用方式
 
-1. 點擴充功能圖示，選題型後按 **Generate question**；或展開 **Use my own question** 貼上自己的題目（Email 題可在開頭加上 `To:` 與 `Subject:` 兩行）。第一次會跳出 Google 授權，按允許即可。
+1. 點擴充功能圖示，選題型後按 **Generate question**；或展開 **Use my own question** 用自己的題目：裡面已填好該題型的範例，照格式替換成你的題目即可。第一次會跳出 Google 授權，按允許即可。
 2. 看完作答說明後按 **Begin**，這時才會顯示題目並開始計時。
 3. **Writing**：左邊是題目，右邊作答，Email 題會顯示收件人與主旨，不用自己寫。可用 Cut、Paste、Undo、Redo，也可隱藏時間與字數。寫完按 **Submit** 評分並存檔。與正式考試不同，倒數歸零後仍可繼續寫，評分後也可按 **Revise my answer** 修改再評。
 4. **Speaking**：動畫面試官會唸出題目，不顯示文字。每題錄音 45 秒，四題結束後自動評分並存檔。第一次請允許麥克風。
