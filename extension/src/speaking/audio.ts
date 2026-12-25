@@ -5,19 +5,27 @@ import type { InlineAudio } from "../drive/upload";
 // Module-level reference: Chrome can garbage-collect a playing utterance and never fire onend.
 let utterance: SpeechSynthesisUtterance;
 
-export async function speak(text: string, signal: AbortSignal) {
+/** Chrome loads its voices in the background, so the first call after opening the page may have to wait. */
+export async function loadVoices() {
+  if (!speechSynthesis.getVoices().length) {
+    await new Promise((resolve) => {
+      speechSynthesis.addEventListener("voiceschanged", resolve, { once: true });
+      setTimeout(resolve, 1000);
+    });
+  }
+  return speechSynthesis.getVoices();
+}
+
+/** Without a voice the browser uses its default one. */
+export async function speak(text: string, voice: SpeechSynthesisVoice | undefined, signal: AbortSignal) {
   signal.throwIfAborted();
   const stop = () => speechSynthesis.cancel();
   signal.addEventListener("abort", stop);
   try {
     await new Promise<unknown>((resolve, reject) => {
       utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "en-US";
-      // Chrome cuts off network voices after about 15 seconds, so prefer a local one.
-      utterance.voice =
-        speechSynthesis
-          .getVoices()
-          .find((v) => v.lang === "en-US" && v.localService) ?? null;
+      utterance.lang = voice?.lang ?? "en-US";
+      utterance.voice = voice ?? null;
       utterance.onend = resolve;
       utterance.onerror = (e) =>
         reject(new Error(`Speech synthesis failed: ${e.error}`));

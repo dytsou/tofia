@@ -2,6 +2,7 @@
 
 import type { QuestionRecord } from "../history/records";
 import { softDecrement, timerSecondsForType } from "../shared/timers";
+import type { PersonId } from "../speaking/people";
 import type { Phase, PracticeState, Recording, Result } from "./types";
 
 export function initialState(): PracticeState {
@@ -67,6 +68,7 @@ function openQuestion(state: PracticeState, record: QuestionRecord): PracticeSta
     questions,
     doc,
     timerRemaining: timerSecondsForType(type),
+    person: state.person,
     pending: state.pending,
     saveError: state.saveError,
   };
@@ -81,6 +83,7 @@ const handlers = {
   BEGIN: (s) => ({ ...s, phase: "practicing" }),
   LEAVE: (s) => ({
     ...initialState(),
+    person: s.person,
     type: s.type,
     doc: s.doc,
     pending: s.pending,
@@ -105,8 +108,9 @@ const handlers = {
     s.phase === "practicing" && s.type !== "Speaking"
       ? { ...s, timerRemaining: softDecrement(s.timerRemaining) }
       : s,
-  RECORD_START: (s) => ({
+  RECORD_START: (s, person: PersonId) => ({
     ...s,
+    person,
     phase: "recording",
     status: "Starting…",
     error: "",

@@ -2,6 +2,7 @@
 
 import type { Evaluation } from "../scoring/score";
 import type { QuestionType } from "../shared/timers";
+import type { PersonId } from "../speaking/people";
 import type { DocTarget } from "./store";
 
 export type Phase =
@@ -43,7 +44,10 @@ export interface PracticeState {
   essay: string;
   attempt: number;
   timerRemaining: number;
+  /** What the interviewer does. */
   interviewer: InterviewerAction;
+  /** Who it is, or who it was last time. */
+  person?: PersonId;
   status: string;
   error: string;
   doc: DocTarget | null;

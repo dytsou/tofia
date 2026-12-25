@@ -75,7 +75,7 @@ function createScreens(ctx: AppContext, questions: QuestionList, openSettings: (
       onScore: () => scoreEssay(ctx),
       onLeave,
     }),
-    interview: interviewScreen({ onStop: stopInterview }),
+    interview: interviewScreen(platform.readPeopleFile, { onStop: stopInterview }),
     results: resultsScreen({ onAgain: begin, onGrade: () => gradeRecordings(ctx), onLeave }),
   };
 }

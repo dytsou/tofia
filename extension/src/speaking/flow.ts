@@ -6,7 +6,8 @@ import type { Recording } from "../app/types";
 import { addResults } from "../history/records";
 import { formatSpeakingBlock, type SpokenAnswer } from "../saving/sessionBlock";
 import { localTime, TIMER_SECONDS } from "../shared/timers";
-import { blobToInlineData, recordAnswer, speak } from "./audio";
+import { blobToInlineData, loadVoices, recordAnswer, speak } from "./audio";
+import { choosePerson } from "./people";
 import { geminiConfig } from "../settings/values";
 import type { GeminiConfig } from "../gemini/client";
 import { type AppContext, errorMessage, type Platform, type Store } from "../app/store";
@@ -22,10 +23,11 @@ async function askQuestion(
   stream: MediaStream,
   question: string,
   number: number,
+  voice: SpeechSynthesisVoice | undefined,
   signal: AbortSignal,
 ) {
   store.dispatch("INTERVIEWER_SPEAKS", `Question ${number} of 4: listen`);
-  await speak(question, signal);
+  await speak(question, voice, signal);
   store.dispatch("SET_STATUS", `Question ${number} of 4: answer now`);
   const blob = await recordAnswer(stream, TIMER_SECONDS.Speaking, signal, (left) =>
     store.dispatch("RECORD_TICK", left),
@@ -35,14 +37,14 @@ async function askQuestion(
   signal.throwIfAborted();
 }
 
-async function interview(store: Store, signal: AbortSignal) {
+async function interview(store: Store, voice: SpeechSynthesisVoice | undefined, signal: AbortSignal) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   try {
     const { prompt, questions } = store.state;
     store.dispatch("INTERVIEWER_SPEAKS", "Introduction: listen");
-    await speak(prompt, signal);
+    await speak(prompt, voice, signal);
     for (const [i, question] of questions.entries()) {
-      await askQuestion(store, stream, question, i + 1, signal);
+      await askQuestion(store, stream, question, i + 1, voice, signal);
     }
   } finally {
     stream.getTracks().forEach((track) => track.stop());
@@ -54,9 +56,10 @@ export async function runInterview(ctx: AppContext) {
   if (hasUngradedRecordings(store.state) && !(await confirmDiscard())) return;
   running = new AbortController();
   const { signal } = running;
-  store.dispatch("RECORD_START");
+  const { person, voice } = choosePerson(await loadVoices(), store.state.person);
+  store.dispatch("RECORD_START", person);
   try {
-    await interview(store, signal);
+    await interview(store, voice, signal);
   } catch (e) {
     const denied = e instanceof DOMException && e.name === "NotAllowedError";
     const reason = denied

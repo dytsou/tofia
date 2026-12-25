@@ -9,6 +9,7 @@ export const extensionPlatform: Platform = {
   getValue: async (key) => (await chrome.storage.local.get(key))[key],
   setValue: (key, value) => chrome.storage.local.set({ [key]: value }),
   fetch: (...args) => fetch(...args),
+  readPeopleFile: async (path) => (await fetch(chrome.runtime.getURL(`people/${path}`))).arrayBuffer(),
   getDoc: getPracticeDoc,
   openPracticeTab,
   readPracticeTabs,

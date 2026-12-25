@@ -49,6 +49,7 @@ pnpm build:extension
 extension/
   icons/       標誌：logo.svg 是原始檔，其餘 PNG 由它輸出（16px 省略鉛筆上的稜線）
   pages/       練習分頁
+  people/      六位面試官的模型與貼圖、辦公室背景與光線
   platform/    Chrome 專用
     google/    授權、練習文件與分頁、Docs 與 Drive API
   src/
@@ -57,7 +58,7 @@ extension/
     question/  題型資料、出題、自訂題目
     writing/   編輯器與評分
     speaking/  面試流程、錄音與評分
-      avatar/  three.js 面試官：場景、動作、模型與貼圖
+      avatar/  three.js 面試官：場景、人物、動作
     scoring/   分數與錯誤分類、成績卡片
     history/   題庫與作答紀錄、從 Google 文件解析與同步
     saving/    文件內容格式、待存佇列、存檔狀態、嵌入的文件
@@ -68,7 +69,9 @@ extension/
 userscripts/gdocs-writing-practice/   userscript 專用的轉接層與 build
 ```
 
-面試官模型取自 Microsoft Rocketbox（MIT），來源與修改內容見 `extension/src/speaking/avatar/NOTICE.md`。three.js 與模型約 1.3 MB，開始面試時才執行。
+面試官模型取自 Microsoft Rocketbox（MIT），背景取自 Poly Haven（CC0），來源與修改內容見 `extension/people/NOTICE.md`。面試開始時才執行 three.js，並且只讀取當次那一位的檔案（1 到 2 MB）。userscript 從 GitHub 上同版本的 tag 下載，所以 `people/` 的改動要發布後才會生效。
+
+面試官的性別寫在 `extension/src/speaking/people.ts`，語音依名稱判斷性別，因為瀏覽器不提供這項資訊。要支援新的語音，把名稱加進同一個檔案。
 
 改了 `src/` 之後，要重新 build userscript：`pnpm build:userscript`。腳本的 `@name` 與 `@namespace` 是更新時的識別依據，請勿修改。
 

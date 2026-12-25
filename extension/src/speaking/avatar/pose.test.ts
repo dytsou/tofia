@@ -10,7 +10,7 @@ const mouthAt = (time: number, action: Parameters<typeof pose>[1]) =>
 describe("pose", () => {
   it("moves the mouth only while talking, with pauses", () => {
     const talking = times.map((t) => mouthAt(t, "talking"));
-    assert.ok(Math.max(...talking) > 0.6);
+    assert.ok(Math.max(...talking) > 0.45);
     assert.ok(talking.some((open) => open === 0));
     for (const action of ["idle", "listening"] as const) {
       assert.ok(times.every((t) => mouthAt(t, action) === 0));

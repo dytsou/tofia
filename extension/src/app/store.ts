@@ -18,6 +18,8 @@ export interface Platform {
   getValue: (key: string) => Promise<any>;
   setValue: (key: string, value: unknown) => unknown;
   fetch: typeof fetch;
+  /** Reads a file of extension/people. */
+  readPeopleFile: (path: string) => Promise<ArrayBuffer>;
   getDoc: () => Promise<DocTarget>;
   openPracticeTab?: (doc: DocTarget, title: string) => Promise<DocTarget>;
   readPracticeTabs?: () => Promise<{ doc: DocTarget; text: string }[]>;

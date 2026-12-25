@@ -1,158 +1,119 @@
-/** The interviewer in three.js. Loaded only when an interview starts, because it is large. */
+/** The interview room in three.js. Loaded only when an interview starts, because it is large. */
 
 import {
-  ACESFilmicToneMapping,
-  type BufferGeometry,
+  AgXToneMapping,
+  DataTexture,
   DirectionalLight,
-  DoubleSide,
-  type Material,
+  EquirectangularReflectionMapping,
+  LinearFilter,
   MathUtils,
-  MeshStandardMaterial,
-  type Object3D,
   PerspectiveCamera,
   PMREMGenerator,
-  Quaternion,
-  Euler,
   Scene,
-  SkinnedMesh,
-  SRGBColorSpace,
-  Texture,
   Vector3,
+  VSMShadowMap,
   WebGLRenderer,
 } from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import type { InterviewerAction } from "../../app/types";
-import bodyNormal from "./textures/body/normal.webp";
-import bodyColor from "./textures/body/color.webp";
-import hairColor from "./textures/hair/color.webp";
-import headNormal from "./textures/head/normal.webp";
-import headColor from "./textures/head/color.webp";
-import model from "./interviewer.glb.gz";
+import type { PersonId } from "../people";
+import { loadPerson, type Person, type ReadFile } from "./person";
 import { pose } from "./pose";
 
-type Bytes = Uint8Array<ArrayBuffer>;
-
-/** From memory, not from a URL: Google Docs' page policy may block those for the userscript. */
-async function texture(bytes: Bytes, isColor: boolean) {
-  const image = await createImageBitmap(new Blob([bytes], { type: "image/webp" }));
-  const result = new Texture(image);
-  if (isColor) result.colorSpace = SRGBColorSpace;
-  result.anisotropy = 8;
-  result.needsUpdate = true;
-  return result;
+/** The light of the photographed office that is also the background. */
+async function roomLight(renderer: WebGLRenderer, readFile: ReadFile) {
+  const { data, width, height, type } = new HDRLoader().parse(await readFile("light.hdr"));
+  const picture = new DataTexture(data, width, height, undefined, type, EquirectangularReflectionMapping);
+  picture.minFilter = picture.magFilter = LinearFilter;
+  picture.flipY = true;
+  picture.needsUpdate = true;
+  return new PMREMGenerator(renderer).fromEquirectangular(picture).texture;
 }
 
-async function createMaterials(): Promise<Record<string, Material>> {
-  const [head, headBumps, body, bodyBumps, hair] = await Promise.all([
-    texture(headColor, true),
-    texture(headNormal, false),
-    texture(bodyColor, true),
-    texture(bodyNormal, false),
-    texture(hairColor, true),
-  ]);
-  return {
-    head: new MeshStandardMaterial({ map: head, normalMap: headBumps, roughness: 0.62 }),
-    body: new MeshStandardMaterial({ map: body, normalMap: bodyBumps, roughness: 0.85 }),
-    hair: new MeshStandardMaterial({
-      map: hair,
-      roughness: 0.6,
-      transparent: true,
-      alphaTest: 0.15,
-      side: DoubleSide,
-    }),
-  };
+/** From the window on the left, for the shadows that the light of the room alone does not have. */
+function windowLight() {
+  const light = new DirectionalLight("#fff1e0", 2.6);
+  light.castShadow = true;
+  light.shadow.mapSize.set(1024, 1024);
+  Object.assign(light.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 50, far: 450 });
+  light.shadow.radius = 5;
+  light.shadow.blurSamples = 12;
+  light.shadow.normalBias = 0.4;
+  light.shadow.bias = -0.0005;
+  return light;
 }
 
-async function loadModel() {
-  const unzipped = new Blob([model]).stream().pipeThrough(new DecompressionStream("gzip"));
-  const [{ scene }, materials] = await Promise.all([
-    new Response(unzipped).arrayBuffer().then((data) => new GLTFLoader().parseAsync(data, "")),
-    createMaterials(),
-  ]);
-  const meshes: SkinnedMesh<BufferGeometry, Material>[] = [];
-  scene.traverse((part) => {
-    if (part instanceof SkinnedMesh) meshes.push(part);
-  });
-  for (const mesh of meshes) {
-    mesh.material = materials[mesh.name];
-    mesh.frustumCulled = false; // its bounds do not follow the bones
-    mesh.castShadow = mesh.receiveShadow = true;
-  }
-  return { scene, meshes };
+/** Everyone sits at the same place in the picture, however tall they are. */
+function aimAt(person: Person, camera: PerspectiveCamera, light: DirectionalLight) {
+  const { x, y, z } = person.head.getWorldPosition(new Vector3());
+  camera.position.set(x, y + 3, z + 155);
+  camera.lookAt(x, y - 1, z);
+  light.position.set(x - 170, y + 95, z + 170);
+  light.target.position.set(x, y - 5, z);
+  light.target.updateMatrixWorld();
 }
 
-/** Turns a bone around the axes of the room, whatever its own axes are. */
-function turnable(bone: Object3D) {
-  const rest = bone.getWorldQuaternion(new Quaternion());
-  const toLocal = bone.parent!.getWorldQuaternion(new Quaternion()).invert();
-  return (nod: number, turn: number, tilt: number) => {
-    const turned = new Quaternion().setFromEuler(new Euler(nod, turn, tilt)).multiply(rest);
-    bone.quaternion.copy(toLocal).multiply(turned);
-  };
-}
-
-function createScene(renderer: WebGLRenderer, person: Object3D, head: Vector3) {
-  const scene = new Scene();
-  scene.add(person);
-  scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
-  scene.environmentIntensity = 0.75;
-  // From the window on the left of the room.
-  const sun = new DirectionalLight("#fff1de", 2);
-  sun.position.set(head.x - 160, head.y + 90, head.z + 190);
-  sun.target = person;
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 190, bottom: -20, far: 600 });
-  sun.shadow.radius = 6;
-  sun.shadow.normalBias = 0.6;
-  scene.add(sun);
-  return scene;
-}
-
-/** Shows the person on a transparent canvas. */
-export async function createAvatar(canvas: HTMLCanvasElement) {
+/** Shows people on a transparent canvas, one at a time. */
+export async function createStage(canvas: HTMLCanvasElement, readFile: ReadFile) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
-  const { scene: person, meshes } = await loadModel();
-  person.updateMatrixWorld(true);
-  const bone = (name: string) => person.getObjectByName(`Bip01_${name}`)!;
-  const head = bone("Head").getWorldPosition(new Vector3());
-  const [turnNeck, turnHead] = [turnable(bone("Neck")), turnable(bone("Head"))];
-  const scene = createScene(renderer, person, head);
+  renderer.shadowMap.type = VSMShadowMap;
+  const scene = new Scene();
+  scene.environment = await roomLight(renderer, readFile);
+  scene.environmentIntensity = 0.75;
+  const light = windowLight();
   const camera = new PerspectiveCamera(20, 16 / 9, 10, 1000);
-  camera.position.set(head.x, head.y + 3, head.z + 155);
-  camera.lookAt(head.x, head.y - 1, head.z);
+  scene.add(light, light.target);
 
-  const shown = { nod: 0, turn: 0, tilt: 0 };
+  let person: Person | undefined;
+  const shown = { nod: 0, turn: 0, tilt: 0, breath: 0, lookX: 0, lookY: 0 };
   const strengths = new Map<string, number>();
 
   function fitCanvas() {
-    const ratio = Math.min(devicePixelRatio, 2);
-    const width = Math.round(canvas.clientWidth * ratio);
+    const width = Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2));
     if (!width || canvas.width === width) return;
     renderer.setSize(width, Math.round((width * 9) / 16), false);
   }
 
-  /** `step` is the time since the last picture, in seconds. */
-  return (time: number, step: number, action: InterviewerAction) => {
-    fitCanvas();
-    const next = pose(time, action);
-    // Easing towards the pose keeps a change of action from looking like a cut.
-    for (const key of ["nod", "turn", "tilt"] as const) {
-      shown[key] = MathUtils.damp(shown[key], next[key], 6, step);
-    }
-    turnNeck(shown.nod * 0.4, shown.turn * 0.4, shown.tilt * 0.4);
-    turnHead(shown.nod * 0.6, shown.turn * 0.6, shown.tilt * 0.6);
+  function setFace({ meshes }: Person, shapes: Record<string, number>, step: number) {
     for (const mesh of meshes) {
       for (const [shape, index] of Object.entries(mesh.morphTargetDictionary ?? {})) {
         const key = `${mesh.name} ${shape}`;
-        const strength = MathUtils.damp(strengths.get(key) ?? 0, next.shapes[shape] ?? 0, 28, step);
+        const strength = MathUtils.damp(strengths.get(key) ?? 0, shapes[shape] ?? 0, 28, step);
         strengths.set(key, strength);
         mesh.morphTargetInfluences![index] = strength;
       }
     }
-    renderer.render(scene, camera);
+  }
+
+  return {
+    async show(id: PersonId) {
+      const next = await loadPerson(id, readFile);
+      if (person) scene.remove(person.scene);
+      person?.dispose();
+      person = next;
+      aimAt(person, camera, light);
+      scene.add(person.scene);
+    },
+    /** `step` is the time since the last picture, in seconds. */
+    draw(time: number, step: number, action: InterviewerAction) {
+      if (!person) return;
+      fitCanvas();
+      const { shapes, ...next } = pose(time, action);
+      // Easing towards the pose keeps a change of action from looking like a cut. Eyes jump, heads do not.
+      for (const key of Object.keys(shown) as (keyof typeof shown)[]) {
+        shown[key] = MathUtils.damp(shown[key], next[key], key.startsWith("look") ? 40 : 6, step);
+      }
+      const { nod, turn, tilt, breath, lookX, lookY } = shown;
+      person.turn.chest(breath, turn * 0.15, tilt * 0.2);
+      person.turn.neck(nod * 0.4, turn * 0.4, tilt * 0.4);
+      person.turn.head(nod * 0.6 - breath, turn * 0.6, tilt * 0.6);
+      // The eyes stay on the candidate while the head moves.
+      for (const eye of person.turn.eyes) eye(lookY - nod * 0.8, lookX - turn * 0.8, 0);
+      setFace(person, shapes, step);
+      renderer.render(scene, camera);
+    },
   };
 }

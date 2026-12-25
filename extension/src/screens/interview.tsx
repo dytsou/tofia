@@ -1,9 +1,10 @@
 import { type Component, h, setText } from "../shared/dom";
 import { formatClock, TIMER_SECONDS } from "../shared/timers";
+import type { ReadFile } from "../speaking/avatar/person";
 import { interviewer } from "../speaking/interviewer";
 import { topBar } from "./topBar";
 
-export function interviewScreen({ onStop }: { onStop: () => void }): Component {
+export function interviewScreen(readPeopleFile: ReadFile, { onStop }: { onStop: () => void }): Component {
   const bar = topBar(<button type="button" onClick={onStop}>Stop interview</button>);
   const label = h("label", { htmlFor: "answer-time" });
   const time = h("progress", { id: "answer-time", max: TIMER_SECONDS.Speaking });
@@ -13,7 +14,7 @@ export function interviewScreen({ onStop }: { onStop: () => void }): Component {
       {time}
     </div>
   );
-  const picture = interviewer();
+  const picture = interviewer(readPeopleFile);
   return {
     element: (
       <div className="screen">
