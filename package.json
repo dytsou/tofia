@@ -9,6 +9,7 @@
     "dev:frontend": "pnpm --filter frontend dev",
     "test": "pnpm -r test",
     "build": "pnpm --filter frontend build",
+    "build:extension": "pnpm --filter tofia-extension build",
     "build:userscript": "pnpm --filter gdocs-writing-practice build",
     "version": "node scripts/sync-version.mjs && pnpm build:userscript && git add extension/manifest.json userscripts",
     "lint": "pnpm --filter frontend lint",

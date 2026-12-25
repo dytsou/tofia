@@ -3,6 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "build": "node build.mjs",
+    "typecheck": "tsc",
+    "test": "node --import tsx --test \"**/*.test.ts\""
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^24.0.0",
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.1",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.3"
   }
 }

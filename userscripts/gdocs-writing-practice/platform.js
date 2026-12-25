@@ -4,7 +4,7 @@ import { gmFetch } from "./gmFetch.js";
 
 const currentDoc = () => docFromTab({ url: location.href, title: document.title });
 
-/** @returns {import("../../extension/src/app/store.js").Platform} */
+/** @returns {import("../../extension/src/app/store").Platform} */
 export const createUserscriptPlatform = () => ({
   // One session per Doc, because every open Doc has its own sidebar.
   stateKey: `practice:${currentDoc().id}`,

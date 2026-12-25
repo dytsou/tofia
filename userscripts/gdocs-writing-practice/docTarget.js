@@ -1,6 +1,6 @@
 /**
  * @param {{ url?: string, title?: string } | undefined} tab
- * @returns {import("../../extension/src/app/store.js").DocTarget}
+ * @returns {import("../../extension/src/app/store").DocTarget}
  */
 export function docFromTab(tab) {
   const match = tab?.url?.match(

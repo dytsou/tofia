@@ -9,7 +9,7 @@
 
 ### Google Cloud 首次設定
 
-`extension/platform/googleAuth.js` 已填好本專案的 client ID，使用者不必處理。只有自己 fork 或改用另一個 Google Cloud 專案時，才需要重做以下步驟。
+`extension/platform/google/auth.ts` 已填好本專案的 client ID，使用者不必處理。只有自己 fork 或改用另一個 Google Cloud 專案時，才需要重做以下步驟。
 
 1. 在 [Google Cloud Console](https://console.cloud.google.com/) 建立專案，啟用 [Google Docs API](https://console.cloud.google.com/apis/library/docs.googleapis.com) 與 [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com)。
 2. 在 [Google Auth Platform](https://console.cloud.google.com/auth/overview) 完成基本資料，Audience 選 **External**。在 Data Access 加入 `https://www.googleapis.com/auth/drive.file`。
@@ -19,7 +19,7 @@
    https://fdhgdjfphjfcngpmdmemihngonjhkppk.chromiumapp.org/
    ```
 
-4. 把取得的 client ID 填入 `extension/platform/googleAuth.js` 的 `CLIENT_ID`，然後 commit。client ID 不是機密；用不到 client secret，請不要 commit。
+4. 把取得的 client ID 填入 `extension/platform/google/auth.ts` 的 `CLIENT_ID`，然後 commit。client ID 不是機密；用不到 client secret，請不要 commit。
 5. 自己測試時，把帳號加入 **Test users**。要公開給所有人用時，在 Audience 按 **Publish app**。
 
 只使用 `drive.file` 這個非敏感權限，因此不需要敏感權限審核。加入其他權限前請先確認 Google 的審核規定。
@@ -30,6 +30,17 @@
 
 首頁、隱私權政策與服務條款在 `site/`，改完後重新部署：`cd site && wrangler pages deploy --branch main`。資料的使用方式有變動時，要同步更新 `site/public/privacy.html`。
 
+### 建置與載入
+
+extension 以 TypeScript 與 TSX 撰寫，由 esbuild 打包到 `extension/dist`。TSX 不使用 React：`h`（`src/shared/dom.ts`）直接建立 DOM 元素。之後會變動的元素用 `h("button", …)` 建立，型別才完整；其餘用 TSX。
+
+```bash
+pnpm install --filter tofia-extension --filter gdocs-writing-practice
+pnpm build:extension
+```
+
+在 `chrome://extensions` 按**載入未封裝項目**，選擇 `extension/dist`。擴充功能 ID 固定，先前若是載入 `extension/`，不必移除，直接載入 `extension/dist` 即可。移除會連同設定與題庫一起刪掉。
+
 ### 程式結構
 
 依功能分資料夾，測試檔放在各功能旁邊。`src/` 由 extension 與 userscript 共用，平台差異只寫在各自的 platform 檔。
@@ -38,13 +49,15 @@
 extension/
   icons/       標誌：logo.svg 是原始檔，其餘 PNG 由它輸出（16px 省略鉛筆上的稜線）
   pages/       練習分頁
-  platform/    Chrome 專用：Google 授權、練習文件與分頁、Docs API 寫入
+  platform/    Chrome 專用
+    google/    授權、練習文件與分頁、Docs 與 Drive API
   src/
     app/       組裝與切換畫面、狀態、樣式、通知
     screens/   首頁、作答說明、寫作、面試、成績五個畫面
     question/  題型資料、出題、自訂題目
     writing/   編輯器與評分
-    speaking/  動畫面試官、錄音與評分
+    speaking/  面試流程、錄音與評分
+      avatar/  three.js 面試官：場景、動作、模型與貼圖
     scoring/   分數與錯誤分類、成績卡片
     history/   題庫與作答紀錄、從 Google 文件解析與同步
     saving/    文件內容格式、待存佇列、存檔狀態、嵌入的文件
@@ -55,11 +68,14 @@ extension/
 userscripts/gdocs-writing-practice/   userscript 專用的轉接層與 build
 ```
 
+面試官模型取自 Microsoft Rocketbox（MIT），來源與修改內容見 `extension/src/speaking/avatar/NOTICE.md`。three.js 與模型約 1.3 MB，開始面試時才執行。
+
 改了 `src/` 之後，要重新 build userscript：`pnpm build:userscript`。腳本的 `@name` 與 `@namespace` 是更新時的識別依據，請勿修改。
 
 ### 測試
 
 ```bash
+pnpm --filter tofia-extension typecheck
 pnpm --filter tofia-extension --filter gdocs-writing-practice test
 ```
 

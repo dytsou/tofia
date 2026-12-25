@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { assetLoaders } from "../../extension/assetLoaders.mjs";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const url =
@@ -27,12 +28,17 @@ const header = `// ==UserScript==
 // @noframes
 // @updateURL    ${url}
 // @downloadURL  ${url}
-// ==/UserScript==`;
+// ==/UserScript==
+
+/*
+${readFileSync(here("../../extension/src/speaking/avatar/NOTICE.md"), "utf8")}*/`;
 
 await build({
   entryPoints: [here("main.js")],
   outfile: here("toefl-writing-practice.user.js"),
   bundle: true,
+  minify: true, // saves about 1 MB
+  loader: assetLoaders,
   format: "iife",
   target: "es2022",
   charset: "utf8",

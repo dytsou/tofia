@@ -18,10 +18,16 @@ jobs:
         with:
           node-version: 24
       - run: npm install --global --ignore-scripts pnpm@11.9.0
-      - run: pnpm install --frozen-lockfile --filter gdocs-writing-practice
+      - run: pnpm install --frozen-lockfile --filter tofia-extension --filter gdocs-writing-practice
+      - run: pnpm --filter tofia-extension typecheck
       - run: pnpm --filter tofia-extension --filter gdocs-writing-practice test
       - name: Check that the committed userscript is up to date
         run: pnpm build:userscript && git diff --exit-code
+      - run: pnpm build:extension
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tofia-extension
+          path: extension/dist
 
   # Publishes once per version: a push that keeps the version in package.json releases nothing.
   release:
@@ -37,6 +43,10 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: tofia-extension
+          path: tofia-extension
       - name: Release a new version
         run: |
           tag="v$(jq -r .version package.json)"
@@ -44,8 +54,7 @@ jobs:
             echo "$tag is already released."
             exit 0
           fi
-          cp -R extension tofia-extension
-          zip -qr tofia-extension.zip tofia-extension -x '*.test.js' '*/package.json' '*/README.md'
+          zip -qr tofia-extension.zip tofia-extension
           cp userscripts/gdocs-writing-practice/toefl-writing-practice.user.js tofia.user.js
           gh release create "$tag" tofia-extension.zip tofia.user.js \
             --target "$GITHUB_SHA" --title "Tofia $tag" --generate-notes

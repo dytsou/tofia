@@ -1,5 +1,5 @@
-import { mountApp } from "../../extension/src/app/mountApp.js";
-import { h } from "../../extension/src/shared/dom.js";
+import { mountApp } from "../../extension/src/app/mountApp";
+import { h } from "../../extension/src/shared/dom";
 import { createUserscriptPlatform } from "./platform.js";
 
 const FULL_SCREEN = { position: "fixed", inset: "0", zIndex: "2147483000" };

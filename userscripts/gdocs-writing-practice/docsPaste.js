@@ -59,7 +59,7 @@ function assertDocIsOpen(doc) {
 /**
  * Resolves only once the text is confirmed in the Doc.
  * @param {typeof fetch} fetch
- * @param {import("../../extension/src/app/store.js").DocTarget} doc
+ * @param {import("../../extension/src/app/store").DocTarget} doc
  * @param {string} text a session block, which always has a unique Time line
  */
 export async function pasteIntoDoc(fetch, doc, text, interval = CHECK_INTERVAL_MS) {

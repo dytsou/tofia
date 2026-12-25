@@ -26,6 +26,7 @@ node_modules
 # Build outputs
 /frontend/dist
 /backend/dist
+/extension/dist
 
 /tmp
 
