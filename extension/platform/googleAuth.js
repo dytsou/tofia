@@ -4,7 +4,7 @@
  */
 
 /** An OAuth client of the type "Web application". Not a secret. */
-const CLIENT_ID = "REPLACE_ME.apps.googleusercontent.com";
+const CLIENT_ID = "15996603847-ti5usdt03r94p9bv14fhi6sumtcsvp89.apps.googleusercontent.com";
 /** Reaches the files the extension creates and nothing else in the user's Drive. */
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const STORAGE_KEY = "googleToken";
@@ -36,11 +36,6 @@ async function requestToken(interactive) {
 }
 
 async function findToken() {
-  if (CLIENT_ID.startsWith("REPLACE_ME")) {
-    throw new Error(
-      "Google sign-in is not set up: the developer has to add the OAuth client ID (see docs/development.md).",
-    );
-  }
   const { [STORAGE_KEY]: saved } = await chrome.storage.session.get(STORAGE_KEY);
   if (saved?.expiresAt > Date.now()) return saved.token;
   try {
