@@ -29,7 +29,8 @@ export function interviewer(readFile: ReadFile): Component {
 
   async function show(id: PersonId) {
     element.classList.remove("ready");
-    const { show: enter, draw } = await (stage ??= openRoom());
+    stage ??= openRoom();
+    const { show: enter, draw } = await stage;
     await enter(id);
     if (running) return;
     running = true;
