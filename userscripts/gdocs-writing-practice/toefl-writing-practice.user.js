@@ -1203,12 +1203,12 @@ RULES:
   // ../../extension/src/drive/uploadRecording.js
   var UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=webViewLink";
   var BOUNDARY = "toefl-recording-boundary";
-  function multipartBody(name, { mimeType, data }) {
+  function multipartBody(metadata, { mimeType, data }) {
     return [
       `--${BOUNDARY}`,
       "Content-Type: application/json; charset=UTF-8",
       "",
-      JSON.stringify({ name, mimeType }),
+      JSON.stringify({ ...metadata, mimeType }),
       `--${BOUNDARY}`,
       `Content-Type: ${mimeType}`,
       "Content-Transfer-Encoding: base64",
@@ -1218,7 +1218,9 @@ RULES:
     ].join("\r\n");
   }
   async function uploadRecording({ fetch, drive }, name, audio) {
-    const body2 = multipartBody(`${name}.${audio.mimeType.split("/")[1]}`, audio);
+    const extension = audio.mimeType.split("/")[1];
+    const parents = [await drive.getFolderId()];
+    const body2 = multipartBody({ name: `${name}.${extension}`, parents }, audio);
     const res = await withToken(
       drive,
       (token) => fetch(UPLOAD_URL, {

@@ -1,32 +1,20 @@
 import { addTab } from "./docsApi.js";
-import { googleRequest } from "./googleRequest.js";
+import { createFile, getFolderId, listFiles } from "./driveFiles.js";
 
 /** @typedef {import("../src/app/store.js").DocTarget} DocTarget */
 
-const FILES_URL = "https://www.googleapis.com/drive/v3/files";
 const DOC_TYPE = "application/vnd.google-apps.document";
 const DOC_NAME = "Tofia Practice";
 const MAX_TITLE_LENGTH = 50;
 
-const callDrive = (params, body) =>
-  googleRequest("Google Drive", `${FILES_URL}?${new URLSearchParams(params)}`, body);
+const createDoc = (folderId) =>
+  createFile({ name: DOC_NAME, mimeType: DOC_TYPE, parents: [folderId] });
 
-const createDoc = () => callDrive({ fields: "id,name" }, { name: DOC_NAME, mimeType: DOC_TYPE });
-
-/** Drive lists only files this extension created, so the newest Doc is the one in use. */
-async function findDoc() {
-  const { files } = await callDrive({
-    q: `mimeType='${DOC_TYPE}' and trashed=false`,
-    orderBy: "createdTime desc",
-    pageSize: 1,
-    fields: "files(id,name)",
-  });
-  return files[0];
-}
-
-/** @returns {Promise<DocTarget>} the user's practice Doc, created on the first call */
+/** @returns {Promise<DocTarget>} the newest practice Doc, created on the first call */
 export async function getPracticeDoc() {
-  const { id, name } = (await findDoc()) ?? (await createDoc());
+  const folderId = await getFolderId();
+  const [existing] = await listFiles(`mimeType='${DOC_TYPE}'`, 1);
+  const { id, name } = existing ?? (await createDoc(folderId));
   return { id, name };
 }
 
@@ -45,6 +33,6 @@ export async function openPracticeTab(doc, title) {
     return await open(doc);
   } catch (e) {
     if (e.status !== 400) throw e;
-    return open(await createDoc()); // the Doc has no room for more tabs
+    return open(await createDoc(await getFolderId())); // the Doc has no room for more tabs
   }
 }

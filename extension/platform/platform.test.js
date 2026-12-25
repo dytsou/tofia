@@ -24,21 +24,64 @@ afterEach(() => {
 const mockFetch = (reply) => mock.method(globalThis, "fetch", async (url, init) => reply(url, init));
 const sentBody = (fetchMock, call) => JSON.parse(fetchMock.mock.calls[call].arguments[1].body);
 
+/** A small Drive: `files` holds what the extension created, oldest first. */
+function mockDrive(files) {
+  const reply = (url, { method, body }) => {
+    const { pathname, searchParams } = new URL(url);
+    if (method === "PATCH") {
+      const file = files.find((f) => pathname.endsWith(`/${f.id}`));
+      file.parents = [searchParams.get("addParents")];
+      return file;
+    }
+    if (method === "POST") {
+      const file = { id: `new${files.length}`, ...JSON.parse(body) };
+      files.push(file);
+      return file;
+    }
+    const [, not, type] = searchParams.get("q").match(/^mimeType(!?)='([^']+)'/);
+    return { files: files.filter((f) => (f.mimeType === type) !== Boolean(not)).reverse() };
+  };
+  mockFetch((url, init) => Response.json(reply(url, init)));
+}
+const FOLDER = "application/vnd.google-apps.folder";
+const DOC = "application/vnd.google-apps.document";
+
 describe("getPracticeDoc", () => {
-  it("reuses the existing Doc, even renamed", async () => {
-    mockFetch(() => Response.json({ files: [{ id: "d1", name: "My log" }] }));
-    assert.deepEqual(await getPracticeDoc(), { id: "d1", name: "My log" });
-  });
-
-  it("creates a Doc when there is none", async () => {
-    const fetchMock = mockFetch((_url, { method }) =>
-      Response.json(method === "GET" ? { files: [] } : { id: "new", name: "Tofia Practice" }),
+  it("creates the folder and a Doc inside it on the first call only", async () => {
+    const files = [];
+    mockDrive(files);
+    const doc = await getPracticeDoc();
+    assert.deepEqual(await getPracticeDoc(), doc);
+    assert.deepEqual(
+      files.map(({ name, mimeType, parents }) => ({ name, mimeType, parents })),
+      [
+        { name: "Tofia", mimeType: FOLDER, parents: undefined },
+        { name: "Tofia Practice", mimeType: DOC, parents: ["new0"] },
+      ],
     );
-    assert.equal((await getPracticeDoc()).id, "new");
-    assert.equal(sentBody(fetchMock, 1).mimeType, "application/vnd.google-apps.document");
   });
 
-  it("does not create a second Doc when the lookup fails", async () => {
+  it("collects the files from before there was a folder", async () => {
+    const files = [
+      { id: "doc", name: "Renamed", mimeType: DOC, parents: ["root"] },
+      { id: "audio", name: "Q1.webm", mimeType: "audio/webm", parents: ["root"] },
+    ];
+    mockDrive(files);
+    assert.deepEqual(await getPracticeDoc(), { id: "doc", name: "Renamed" });
+    assert.deepEqual([files[0].parents, files[1].parents], [["new2"], ["new2"]]);
+  });
+
+  it("leaves a Doc the user moved out of the folder where it is", async () => {
+    const files = [
+      { id: "folder", name: "Tofia", mimeType: FOLDER },
+      { id: "doc", name: "Log", mimeType: DOC, parents: ["elsewhere"] },
+    ];
+    mockDrive(files);
+    assert.equal((await getPracticeDoc()).id, "doc");
+    assert.deepEqual(files[1].parents, ["elsewhere"]);
+  });
+
+  it("creates nothing when the lookup fails", async () => {
     const fetchMock = mockFetch(() =>
       Response.json({ error: { message: "API disabled" } }, { status: 403 }),
     );
@@ -67,7 +110,8 @@ describe("openPracticeTab", () => {
   it("continues in a new Doc when the current one takes no more tabs", async () => {
     mockFetch((url) => {
       if (url.includes("/d1:")) return Response.json({ error: { message: "full" } }, { status: 400 });
-      return Response.json(url.includes("drive/v3") ? { id: "d2", name: "Tofia Practice" } : added);
+      if (!url.includes("drive/v3")) return Response.json(added);
+      return Response.json({ id: "d2", name: "Tofia Practice", files: [{ id: "folder" }] });
     });
     assert.equal((await openPracticeTab(doc, "x")).id, "d2");
   });

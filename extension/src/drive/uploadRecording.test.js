@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { uploadRecording } from "./uploadRecording.js";
 
 const audio = { mimeType: "audio/webm", data: "QUJD" };
-const drive = { getToken: async () => "t", dropToken() {} };
+const drive = { getToken: async () => "t", dropToken() {}, getFolderId: async () => "folder" };
 
 describe("uploadRecording", () => {
   it("sends the name and audio, and returns the file link", async () => {
@@ -18,6 +18,7 @@ describe("uploadRecording", () => {
     const [, metadata, media] = sent.body.split("--toefl-recording-boundary");
     assert.deepEqual(JSON.parse(metadata.split("\r\n\r\n")[1]), {
       name: 'Q "1".webm',
+      parents: ["folder"],
       mimeType: "audio/webm",
     });
     assert.match(media, /Content-Transfer-Encoding: base64\r\n\r\nQUJD\r\n$/);

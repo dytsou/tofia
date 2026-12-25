@@ -5,12 +5,12 @@ const UPLOAD_URL =
 const BOUNDARY = "toefl-recording-boundary";
 
 /** @param {{ mimeType: string, data: string }} audio base64 audio */
-function multipartBody(name, { mimeType, data }) {
+function multipartBody(metadata, { mimeType, data }) {
   return [
     `--${BOUNDARY}`,
     "Content-Type: application/json; charset=UTF-8",
     "",
-    JSON.stringify({ name, mimeType }),
+    JSON.stringify({ ...metadata, mimeType }),
     `--${BOUNDARY}`,
     `Content-Type: ${mimeType}`,
     "Content-Transfer-Encoding: base64",
@@ -21,14 +21,16 @@ function multipartBody(name, { mimeType, data }) {
 }
 
 /**
- * Upload to the user's own Drive. The file stays private to them.
+ * Upload to the Tofia folder in the user's own Drive. The file stays private to them.
  * @param {import("../app/store.js").Platform} platform
  * @param {string} name file name without extension
  * @param {{ mimeType: string, data: string }} audio
  * @returns {Promise<string>} link to the file
  */
 export async function uploadRecording({ fetch, drive }, name, audio) {
-  const body = multipartBody(`${name}.${audio.mimeType.split("/")[1]}`, audio);
+  const extension = audio.mimeType.split("/")[1];
+  const parents = [await drive.getFolderId()];
+  const body = multipartBody({ name: `${name}.${extension}`, parents }, audio);
   const res = await withToken(drive, (token) =>
     fetch(UPLOAD_URL, {
       method: "POST",
