@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TOEFL Writing Practice (Google Docs)
 // @namespace    https://github.com/dytsou/toefl_assistant
-// @version      1.1.0
+// @version      1.2.0
 // @description  Tofia: practice TOEFL Speaking and Writing in a test-like interface, score with Gemini, save to the Doc
 // @author       dytsou
 // @match        https://docs.google.com/document/*
@@ -13,8 +13,8 @@
 // @connect      googleusercontent.com
 // @run-at       document-idle
 // @noframes
-// @updateURL    https://raw.githubusercontent.com/dytsou/tofia/dev/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js
-// @downloadURL  https://raw.githubusercontent.com/dytsou/tofia/dev/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js
+// @updateURL    https://raw.githubusercontent.com/dytsou/tofia/main/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js
+// @downloadURL  https://raw.githubusercontent.com/dytsou/tofia/main/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js
 // ==/UserScript==
 (() => {
   // ../../extension/src/shared/timers.js
