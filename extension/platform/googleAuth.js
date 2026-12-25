@@ -10,6 +10,32 @@ const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const STORAGE_KEY = "googleToken";
 const EXPIRY_MARGIN_MS = 60_000;
 
+/**
+ * Chrome opens the sign-in window small and off to the side, with no option for its size.
+ * This enlarges it, over the middle of the practice window.
+ */
+async function enlarge(signInWindow, practiceWindow) {
+  const width = Math.min(640, practiceWindow.width);
+  const height = Math.min(820, practiceWindow.height);
+  const left = practiceWindow.left + Math.round((practiceWindow.width - width) / 2);
+  const top = practiceWindow.top + Math.round((practiceWindow.height - height) / 2);
+  const bounds = { width, height, left, top, focused: true };
+  // Signing in works at any size, so a refused size must not stop it.
+  await chrome.windows.update(signInWindow.id, bounds).catch(console.warn);
+}
+
+async function launchFlow(details) {
+  if (!details.interactive) return chrome.identity.launchWebAuthFlow(details);
+  const practiceWindow = await chrome.windows.getCurrent();
+  const onCreated = (created) => enlarge(created, practiceWindow);
+  chrome.windows.onCreated.addListener(onCreated);
+  try {
+    return await chrome.identity.launchWebAuthFlow(details);
+  } finally {
+    chrome.windows.onCreated.removeListener(onCreated);
+  }
+}
+
 /** @param {boolean} interactive false asks Google for a new token without showing a window */
 async function requestToken(interactive) {
   const state = crypto.randomUUID();
@@ -21,7 +47,7 @@ async function requestToken(interactive) {
     state,
     ...(!interactive && { prompt: "none" }),
   });
-  const redirect = await chrome.identity.launchWebAuthFlow({
+  const redirect = await launchFlow({
     url: `https://accounts.google.com/o/oauth2/v2/auth?${query}`,
     interactive,
   });

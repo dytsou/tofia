@@ -7,16 +7,28 @@ let session;
 let flows;
 let answer;
 let googleAuth;
+let resized;
+const listeners = new Set();
 
 beforeEach(async () => {
   session = {};
   flows = [];
+  resized = [];
   answer = ({ interactive }) => (interactive ? "access_token=new&expires_in=3600" : "error=login_required");
   globalThis.chrome = {
+    windows: {
+      getCurrent: async () => ({ left: 100, top: 50, width: 1400, height: 900 }),
+      update: async (id, bounds) => resized.push([id, bounds]),
+      onCreated: {
+        addListener: (listener) => listeners.add(listener),
+        removeListener: (listener) => listeners.delete(listener),
+      },
+    },
     identity: {
       getRedirectURL: () => REDIRECT,
       launchWebAuthFlow: async (details) => {
         flows.push(details.interactive);
+        for (const listener of listeners) listener({ id: 7 });
         const state = new URL(details.url).searchParams.get("state");
         return `${REDIRECT}#${answer(details)}&state=${state}`;
       },
@@ -42,6 +54,14 @@ describe("googleAuth", () => {
     assert.deepEqual(flows, [false, true]);
     assert.equal(await googleAuth.getToken(), "new");
     assert.equal(flows.length, 2);
+  });
+
+  it("enlarges its own sign-in window over the practice, and no window after that", async () => {
+    await googleAuth.getToken();
+    assert.deepEqual(resized, [
+      [7, { width: 640, height: 820, left: 480, top: 90, focused: true }],
+    ]);
+    assert.equal(listeners.size, 0);
   });
 
   it("renews an expired token without a window", async () => {
