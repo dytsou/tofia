@@ -21,12 +21,6 @@
     "https://www.googleapis.com/*",
     "https://generativelanguage.googleapis.com/*"
   ],
-  "oauth2": {
-    "client_id": "15996603847-j5tt5sfk96clmvesl2iscqkkb69qucl3.apps.googleusercontent.com",
-    "scopes": [
-      "https://www.googleapis.com/auth/drive.file"
-    ]
-  },
   "action": {
     "default_title": "Open Tofia"
   },

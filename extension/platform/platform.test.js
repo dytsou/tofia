@@ -3,18 +3,18 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { appendToDoc } from "./docsApi.js";
 import { getPracticeDoc } from "./practiceDoc.js";
 
-let tokens;
+let session;
 let opened;
 beforeEach(() => {
-  tokens = ["fresh"];
+  session = { googleToken: { token: "saved", expiresAt: Infinity } };
   opened = [];
   globalThis.chrome = {
-    runtime: { getManifest: () => ({ oauth2: { client_id: "x" } }) },
     tabs: { create: async ({ url }) => opened.push(url) },
-    identity: {
-      getAuthToken: async () => ({ token: tokens[0] }),
-      removeCachedAuthToken: async ({ token }) => {
-        tokens = tokens.filter((t) => t !== token);
+    storage: {
+      session: {
+        get: async (key) => ({ [key]: session[key] }),
+        set: async (values) => Object.assign(session, values),
+        remove: async (key) => delete session[key],
       },
     },
   };
@@ -59,15 +59,11 @@ describe("getPracticeDoc", () => {
 describe("appendToDoc", () => {
   const doc = { id: "d1", name: "Log" };
 
-  it("appends to the end, renewing a rejected token once", async () => {
-    tokens = ["stale", "fresh"];
-    const fetchMock = mockFetch(
-      (_url, init) =>
-        new Response("{}", { status: init.headers.Authorization === "Bearer fresh" ? 200 : 401 }),
-    );
+  it("appends to the end", async () => {
+    const fetchMock = mockFetch(() => new Response("{}"));
     await appendToDoc(doc, "hello");
-    assert.equal(fetchMock.mock.callCount(), 2);
-    assert.deepEqual(sentBody(fetchMock, 1), {
+    assert.equal(fetchMock.mock.calls[0].arguments[1].headers.Authorization, "Bearer saved");
+    assert.deepEqual(sentBody(fetchMock, 0), {
       requests: [{ insertText: { endOfSegmentLocation: {}, text: "\nhello" } }],
     });
   });

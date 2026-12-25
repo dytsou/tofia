@@ -9,22 +9,24 @@
 
 ### Google Cloud 首次設定
 
-`extension/manifest.json` 已填好本專案的 client ID，使用者不必處理。只有自己 fork 或改用另一個 Google Cloud 專案時，才需要重做以下步驟。
+`extension/platform/googleAuth.js` 已填好本專案的 client ID，使用者不必處理。只有自己 fork 或改用另一個 Google Cloud 專案時，才需要重做以下步驟。
 
 1. 在 [Google Cloud Console](https://console.cloud.google.com/) 建立專案，啟用 [Google Docs API](https://console.cloud.google.com/apis/library/docs.googleapis.com) 與 [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com)。
 2. 在 [Google Auth Platform](https://console.cloud.google.com/auth/overview) 完成基本資料，Audience 選 **External**。在 Data Access 加入 `https://www.googleapis.com/auth/drive.file`。
-3. 在 [Clients](https://console.cloud.google.com/auth/clients) 建立 client，類型選 **Chrome Extension**，Item ID 填入：
+3. 在 [Clients](https://console.cloud.google.com/auth/clients) 建立 client，類型選 **Web application**，在 **Authorized redirect URIs** 加入：
 
    ```text
-   fdhgdjfphjfcngpmdmemihngonjhkppk
+   https://fdhgdjfphjfcngpmdmemihngonjhkppk.chromiumapp.org/
    ```
 
-4. 把取得的 client ID 填入 `extension/manifest.json` 的 `oauth2.client_id`，取代原本的值，然後 commit。client ID 不是機密。
+4. 把取得的 client ID 填入 `extension/platform/googleAuth.js` 的 `CLIENT_ID`，然後 commit。client ID 不是機密；用不到 client secret，請不要 commit。
 5. 自己測試時，把帳號加入 **Test users**。要公開給所有人用時，在 Audience 按 **Publish app**。
 
 只使用 `drive.file` 這個非敏感權限，因此不需要敏感權限審核。加入其他權限前請先確認 Google 的審核規定。
 
-`extension/manifest.json` 裡的 `key` 是公開金鑰，用來固定上面的擴充功能 ID，請勿修改。上架 Chrome Web Store 時，商店會分配新的 ID，要用新 ID 再建立一組 client。
+`extension/manifest.json` 裡的 `key` 是公開金鑰，用來固定擴充功能 ID，也就是上面網址的開頭，請勿修改。上架 Chrome Web Store 時，商店會分配新的 ID，要把新 ID 的網址也加進 redirect URIs。
+
+不使用「Chrome Extension」類型的 client 與 `chrome.identity.getAuthToken`：它只在已登入帳號的 Google Chrome 有效，在 Edge、Brave 等瀏覽器會出現 `400 invalid_request`。
 
 首頁、隱私權政策與服務條款在 `site/`，改完後重新部署：`cd site && wrangler pages deploy --branch main`。資料的使用方式有變動時，要同步更新 `site/public/privacy.html`。
 
