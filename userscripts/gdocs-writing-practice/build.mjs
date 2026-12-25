@@ -1,16 +1,19 @@
 /** Bundle the shared app and the userscript adapter into one installable file. */
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const url =
-  "https://raw.githubusercontent.com/dytsou/tofia/dev/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js";
+  "https://raw.githubusercontent.com/dytsou/tofia/main/userscripts/gdocs-writing-practice/toefl-writing-practice.user.js";
+
+const { version } = JSON.parse(readFileSync(here("../../package.json"), "utf8"));
 
 // @name and @namespace identify the installed script: changing them breaks updates.
 const header = `// ==UserScript==
 // @name         TOEFL Writing Practice (Google Docs)
 // @namespace    https://github.com/dytsou/toefl_assistant
-// @version      1.1.0
+// @version      ${version}
 // @description  Tofia: practice TOEFL Speaking and Writing in a test-like interface, score with Gemini, save to the Doc
 // @author       dytsou
 // @match        https://docs.google.com/document/*

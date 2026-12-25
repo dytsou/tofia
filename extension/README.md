@@ -10,10 +10,12 @@
 
 需要 Google Chrome，並在 Chrome 登入 Google 帳號。
 
-1. 開啟[專案頁面](https://github.com/dytsou/tofia)，按 **Code** → **Download ZIP**，下載後解壓縮。
+1. 下載 [tofia-extension.zip](https://github.com/dytsou/tofia/releases/latest/download/tofia-extension.zip) 並解壓縮。
 2. 在 Chrome 網址列輸入 `chrome://extensions`，打開右上角的**開發人員模式**。
-3. 按**載入未封裝項目**，選擇解壓縮後的 `extension` 資料夾。請不要移動或刪除這個資料夾，否則擴充功能會失效。
+3. 按**載入未封裝項目**，選擇解壓縮後的 `tofia-extension` 資料夾。請不要移動或刪除這個資料夾，否則擴充功能會失效。
 4. 點 Tofia 圖示，按右下角的 **Settings**，貼上 [Gemini API key](https://aistudio.google.com/apikey) 後按 **Save settings**。存檔前會先確認 key 可用。
+
+擴充功能不會自動更新。要更新時，下載新的 zip，用裡面的檔案取代原本的資料夾，再到 `chrome://extensions` 按 Tofia 的重新整理圖示。設定和草稿會保留。
 
 ## 使用方式
 

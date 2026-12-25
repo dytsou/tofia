@@ -60,6 +60,21 @@ userscripts/gdocs-writing-practice/   userscript 專用的轉接層與 build
 pnpm --filter tofia-extension --filter gdocs-writing-practice test
 ```
 
+### 發布
+
+extension 與 userscript 共用根目錄 `package.json` 的 `version`。在 `main` 上執行：
+
+```bash
+pnpm version minor --no-git-tag-version   # 或 patch、major
+git commit -am "chore: release v<版本>"
+git push
+```
+
+`version` script 會同步 `extension/manifest.json` 並重新 build userscript。推上 `main` 後，`.github/workflows/release.yml` 會執行測試；如果這個版本還沒發布過，就建立 GitHub Release，附上 `tofia-extension.zip` 與 `tofia.user.js`。
+
+- 已安裝的 userscript 直接從 `main` 更新，版本號變大時就會收到新版，不會等 CI 完成。推送前請先在本機跑過測試。
+- extension 需要使用者自行下載更新。上架 Chrome Web Store 後才能自動更新。
+
 ## 網頁版（frontend 與 backend）
 
 較早的獨立版本，需要自行啟動前後端。Writing 與 Speaking 的題目、歷程與錯誤紀錄存在本機的 SQLite。

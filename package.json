@@ -1,5 +1,6 @@
 {
   "name": "tofia",
+  "version": "1.1.0",
   "private": true,
   "packageManager": "pnpm@11.9.0",
   "scripts": {
@@ -9,6 +10,7 @@
     "test": "pnpm -r test",
     "build": "pnpm --filter frontend build",
     "build:userscript": "pnpm --filter gdocs-writing-practice build",
+    "version": "node scripts/sync-version.mjs && pnpm build:userscript && git add extension/manifest.json userscripts",
     "lint": "pnpm --filter frontend lint",
     "generate-api-key": "pnpm --filter backend generate-api-key",
     "prisma:generate": "pnpm --filter backend exec prisma generate",
