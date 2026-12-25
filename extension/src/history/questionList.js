@@ -35,10 +35,15 @@ function questionItem(record, { onPractice, onView, onDelete }) {
  */
 export function questionList(read, actions) {
   const list = h("ul", { className: "plain stack" });
-  const element = h("fieldset", {}, h("legend", {}, "Your questions"), list);
+  const empty = h(
+    "p",
+    { className: "muted", hidden: true },
+    "Questions you generate or paste appear here, so you can practice them again and review your records.",
+  );
+  const element = h("fieldset", {}, h("legend", {}, "Your questions"), empty, list);
   async function load() {
     const records = await read();
-    element.hidden = !records.length;
+    empty.hidden = records.length > 0;
     list.replaceChildren(...records.map((record) => questionItem(record, actions)));
   }
   return {
