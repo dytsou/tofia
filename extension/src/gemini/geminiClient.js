@@ -3,6 +3,7 @@ import { parseJsonObject } from "./jsonExtract.js";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
 export const GEMINI_TIMEOUT_MS = 60_000;
+const OVERLOAD_RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
 
 /** @typedef {{ key: string, model: string, fetch: typeof fetch }} GeminiConfig */
 
@@ -38,27 +39,39 @@ function readCandidateText(raw) {
   return text;
 }
 
+/** Sends again after a pause while the model is overloaded, which usually passes in seconds. */
+async function sendWithRetry(send) {
+  for (const delay of OVERLOAD_RETRY_DELAYS_MS) {
+    const res = await send();
+    if (res.status !== 503) return res;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  return send();
+}
+
 /**
  * @param {GeminiConfig} config
  * @param {object[]} parts
  * @returns {Promise<any>}
  */
 export async function generateContentJson({ key, model, fetch }, parts) {
-  const res = await fetch(
-    `${modelUrl(model)}:generateContent`,
-    {
+  const body = JSON.stringify({
+    contents: [{ parts }],
+    generationConfig: { responseMimeType: "application/json" },
+  });
+  const res = await sendWithRetry(() =>
+    fetch(`${modelUrl(model)}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: { responseMimeType: "application/json" },
-      }),
+      body,
       signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-    },
+    }),
   );
-  const raw = await res.text();
-  if (!res.ok) {
-    throw new Error(`Gemini HTTP ${res.status}: ${raw.slice(0, 300)}`);
+  if (res.status === 503) {
+    throw new Error(
+      `Gemini is very busy right now (model ${model}). Try again in a few minutes, or choose another model in Settings.`,
+    );
   }
-  return parseJsonObject(readCandidateText(raw));
+  if (!res.ok) throw new Error(await describeFailure("Gemini", res));
+  return parseJsonObject(readCandidateText(await res.text()));
 }

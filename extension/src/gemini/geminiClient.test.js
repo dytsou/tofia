@@ -109,6 +109,31 @@ describe("geminiClient", () => {
     await assert.rejects(checkGemini(config), /Gemini HTTP 400: API key not valid/);
   });
 
+  it("waits and tries again while the model is overloaded", async () => {
+    mock.method(globalThis, "setTimeout", (resume) => queueMicrotask(resume));
+    const replies = [503, 503, 200].map((status) =>
+      status === 200
+        ? Response.json({
+            candidates: [{ content: { parts: [{ text: '{"title":"T","content":"C"}' }] } }],
+          })
+        : new Response("{}", { status }),
+    );
+    mock.method(globalThis, "fetch", async () => replies.shift());
+    assert.equal((await generateQuestion(config, "Academic")).title, "T");
+  });
+
+  it("explains a lasting overload and does not retry other errors", async () => {
+    mock.method(globalThis, "setTimeout", (resume) => queueMicrotask(resume));
+    const busy = mock.method(globalThis, "fetch", async () => new Response("{}", { status: 503 }));
+    await assert.rejects(generateQuestion(config, "Email"), /very busy right now \(model test-model\)/);
+    assert.equal(busy.mock.callCount(), 4);
+
+    mock.restoreAll();
+    const quota = mockGemini(JSON.stringify({ error: { message: "Quota exceeded." } }), 429);
+    await assert.rejects(generateQuestion(config, "Email"), /^Error: Gemini HTTP 429: Quota exceeded\.$/);
+    assert.equal(quota.mock.callCount(), 1);
+  });
+
   it("throws on HTTP error", async () => {
     mockGemini("forbidden", 403);
     await assert.rejects(generateQuestion(config, "Academic"), /Gemini HTTP 403/);

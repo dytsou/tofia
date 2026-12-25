@@ -368,6 +368,7 @@
   // ../../extension/src/gemini/geminiClient.js
   var DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
   var GEMINI_TIMEOUT_MS = 6e4;
+  var OVERLOAD_RETRY_DELAYS_MS = [2e3, 5e3, 1e4];
   var modelUrl = (model) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`;
   async function checkGemini({ key, model, fetch }) {
     const res = await fetch(modelUrl(model), {
@@ -390,24 +391,34 @@
     }
     return text;
   }
+  async function sendWithRetry(send) {
+    for (const delay of OVERLOAD_RETRY_DELAYS_MS) {
+      const res = await send();
+      if (res.status !== 503) return res;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+    return send();
+  }
   async function generateContentJson({ key, model, fetch }, parts) {
-    const res = await fetch(
-      `${modelUrl(model)}:generateContent`,
-      {
+    const body2 = JSON.stringify({
+      contents: [{ parts }],
+      generationConfig: { responseMimeType: "application/json" }
+    });
+    const res = await sendWithRetry(
+      () => fetch(`${modelUrl(model)}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { responseMimeType: "application/json" }
-        }),
+        body: body2,
         signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS)
-      }
+      })
     );
-    const raw = await res.text();
-    if (!res.ok) {
-      throw new Error(`Gemini HTTP ${res.status}: ${raw.slice(0, 300)}`);
+    if (res.status === 503) {
+      throw new Error(
+        `Gemini is very busy right now (model ${model}). Try again in a few minutes, or choose another model in Settings.`
+      );
     }
-    return parseJsonObject(readCandidateText(raw));
+    if (!res.ok) throw new Error(await describeFailure("Gemini", res));
+    return parseJsonObject(readCandidateText(await res.text()));
   }
 
   // ../../extension/src/settings/settings.js
@@ -1087,6 +1098,7 @@ RULES:
 
   // ../../extension/src/settings/settingsDialog.js
   var KEY_PAGE = "https://aistudio.google.com/apikey";
+  var SHOWN_KEY_LENGTH = 8;
   var textField = (id, props) => h("input", { id, autocomplete: "off", spellcheck: false, ...props });
   function geminiFields() {
     const key = textField("key", { type: "password", autofocus: true, "aria-describedby": "key-help" });
@@ -1137,7 +1149,7 @@ RULES:
         const current = await readSettings(platform);
         key.value = "";
         key.required = !current.key;
-        saved.textContent = current.key ? "A key is saved. Leave this empty to keep it. " : "";
+        saved.textContent = current.key ? `Saved key: ${current.key.slice(0, SHOWN_KEY_LENGTH)}… Leave this empty to keep it. ` : "";
         model.value = current.model;
         error.textContent = "";
         element.showModal();

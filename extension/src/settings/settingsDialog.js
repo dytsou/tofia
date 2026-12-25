@@ -5,6 +5,9 @@ import { readSettings, writeSettings } from "./settings.js";
 
 const KEY_PAGE = "https://aistudio.google.com/apikey";
 
+/** Enough to recognize the key: every key starts with the same few characters. */
+const SHOWN_KEY_LENGTH = 8;
+
 const textField = (id, props) => h("input", { id, autocomplete: "off", spellcheck: false, ...props });
 
 function geminiFields() {
@@ -61,7 +64,9 @@ export function settingsDialog(platform) {
       const current = await readSettings(platform);
       key.value = "";
       key.required = !current.key;
-      saved.textContent = current.key ? "A key is saved. Leave this empty to keep it. " : "";
+      saved.textContent = current.key
+        ? `Saved key: ${current.key.slice(0, SHOWN_KEY_LENGTH)}… Leave this empty to keep it. `
+        : "";
       model.value = current.model;
       error.textContent = "";
       element.showModal();
